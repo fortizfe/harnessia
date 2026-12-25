@@ -27,7 +27,10 @@ afterEach(() => rm(base, { recursive: true, force: true }));
 
 const adapter = (root = skills): AgentAdapter => ({
   id: 'test-agent',
-  locate: async () => [{ path: root, scope: 'personal', skip: ['synced'] }],
+  locate: async () => ({
+    roots: [{ path: root, scope: 'personal', skip: ['synced'] }],
+    warnings: [],
+  }),
 });
 
 const link = (target: string, path: string) => symlink(target, path, 'dir');
@@ -170,11 +173,11 @@ describe('scan', () => {
     await mkdir(join(skills, '.hidden'));
     await mkdir(join(skills, 'synced'));
 
-    expect(await scan([adapter()])).toEqual({ skills: [], warnings: [] });
+    expect(await scan([adapter()])).toMatchObject({ skills: [], warnings: [] });
   });
 
   it('is empty, without warnings, when the folder does not exist', async () => {
-    expect(await scan([adapter(join(base, 'missing'))])).toEqual({
+    expect(await scan([adapter(join(base, 'missing'))])).toMatchObject({
       skills: [],
       warnings: [],
     });

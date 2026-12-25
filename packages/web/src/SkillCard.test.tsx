@@ -59,6 +59,10 @@ describe('SkillCard', () => {
     expect(valueUnder('Version')).toBe('1.0.0-beta.1 · from metadata');
     cleanup();
 
+    show({ version: { value: '5.4.0', source: 'plugin' } });
+    expect(valueUnder('Version')).toBe('5.4.0 · from the plugin');
+    cleanup();
+
     show({});
     expect(valueUnder('Version')).toBe('Cannot be read');
   });

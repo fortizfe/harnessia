@@ -8,11 +8,12 @@ import { App } from './App';
 const installation = (path: string) => ({
   path,
   agent: 'claude-code',
-  scope: 'personal',
+  scope: 'personal' as const,
 });
 
 const report: ScanReport = {
   scannedAt: '2026-01-01T10:00:00.000Z',
+  folders: [],
   skills: [
     {
       name: 'alpha',
