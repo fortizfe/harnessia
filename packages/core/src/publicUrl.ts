@@ -13,8 +13,8 @@ export function publicUrl(raw: string): string | undefined {
       return undefined;
     }
   }
-  // `ext::command` runs a program, and `user:secret@host` is a mistake that hides a secret.
-  if (url.includes('::') || /^[^/\\]*:[^/\\]*@/.test(url)) return undefined;
+  // `ext::command` runs a program. Before an @, anything but a plain user could be a secret.
+  if (url.includes('::') || !/^([\w.-]*@)?[^@]*$/.test(url)) return undefined;
   return url || undefined;
 }
 

@@ -1,6 +1,5 @@
 import { execFileSync } from 'node:child_process';
 import { lstat, mkdir, readdir, readFile, readlink, writeFile } from 'node:fs/promises';
-import { devNull } from 'node:os';
 import { join } from 'node:path';
 
 /** Content, modification time and link target of every entry, without following links. */
@@ -26,7 +25,8 @@ export async function writeSkill(dir: string, content = '---\ndescription: d\n--
 export function git(dir: string, ...args: string[]): string {
   const env = {
     ...process.env,
-    GIT_CONFIG_GLOBAL: devNull,
+    // Not os.devNull: git cannot open the name that Windows gives it.
+    GIT_CONFIG_GLOBAL: '/dev/null',
     GIT_CONFIG_NOSYSTEM: '1',
     GIT_COMMITTER_DATE: '2026-01-02T03:04:05Z',
   };
@@ -34,7 +34,7 @@ export function git(dir: string, ...args: string[]): string {
   return execFileSync('git', ['-C', dir, ...identity, ...args], {
     encoding: 'utf8',
     env,
-    stdio: ['ignore', 'pipe', 'ignore'],
+    stdio: ['ignore', 'pipe', 'pipe'],
   }).trim();
 }
 

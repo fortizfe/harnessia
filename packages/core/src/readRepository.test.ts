@@ -4,6 +4,7 @@ import {
   mkdtemp,
   readdir,
   realpath,
+  rename,
   rm,
   utimes,
   writeFile,
@@ -94,6 +95,13 @@ describe('readRepository', () => {
 
     expect([...tracked]).toEqual([one]);
     expect(versions.has(two)).toBe(false);
+  });
+
+  it('recognises a skill.md written in small letters', async () => {
+    await rename(join(one, 'SKILL.md'), join(one, 'skill.md'));
+    const commit = commitAll(repo);
+
+    expect(await versionOf(one)).toMatchObject({ value: commit });
   });
 
   it('has no version before the first commit', async () => {

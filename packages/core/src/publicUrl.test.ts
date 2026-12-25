@@ -14,6 +14,7 @@ describe('publicUrl', () => {
     ['ssh://git:secret@host.example:2222/you/repo', 'ssh://host.example:2222/you/repo'],
     ['git@github.com:you/repo.git', 'git@github.com:you/repo.git'],
     ['/srv/git/repo.git', '/srv/git/repo.git'],
+    ['@scope/package', '@scope/package'],
     ['C:\\repos\\one', 'C:\\repos\\one'],
   ])('shows %s without secrets', (url, expected) => {
     expect(publicUrl(url)).toBe(expected);
@@ -22,6 +23,9 @@ describe('publicUrl', () => {
   it.each([
     'https://user:secret@',
     'user:secret@github.com:you/repo',
+    'https:/user:secret@github.com/you/repo',
+    'https//user:secret@github.com/you/repo',
+    'https//secret@github.com/you/repo',
     'ext::sh -c "echo secret"',
     '',
   ])('shows nothing when it cannot be sure: %s', (url) => {

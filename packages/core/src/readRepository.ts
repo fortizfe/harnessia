@@ -1,4 +1,4 @@
-import { access, readFile } from 'node:fs/promises';
+import { access, readdir, readFile } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { Origin, Version } from './model';
 import { publicUrl, repositoryName } from './publicUrl';
@@ -32,17 +32,20 @@ export async function readRepository(
   const settings = await readSettings(root);
   const git: GitOptions = { repository: root, config: withoutFilters(settings) };
   const pathOf = (folder: string) => relative(root, folder).replaceAll(sep, '/');
-  const fileOf = (folder: string) =>
-    [pathOf(folder), 'SKILL.md'].filter(Boolean).join('/');
+  const skillFiles = new Map<string, string>();
+  for (const folder of folders) {
+    const path = [pathOf(folder), await findSkillFile(folder)].filter(Boolean).join('/');
+    skillFiles.set(folder, path);
+  }
 
   // shortcut: every path goes in one command, split it if a repository has several hundred skills.
   const index = split(
-    await runGit(['ls-files', '-z', '--', ...folders.map(fileOf)], git),
+    await runGit(['ls-files', '-z', '--', ...skillFiles.values()], git),
   );
   const files = new Set(index.map((path) => path.normalize()));
   // macOS and git may write the same accent in two ways.
   const tracked = new Set(
-    folders.filter((folder) => files.has(fileOf(folder).normalize())),
+    folders.filter((folder) => files.has(skillFiles.get(folder)?.normalize() ?? '')),
   );
   const versions = new Map<string, Version>();
   const result = {
@@ -74,6 +77,13 @@ export async function readRepository(
     result.failed = true;
   }
   return result;
+}
+
+/** macOS and Windows also open `skill.md`, but git only knows the name as written. */
+async function findSkillFile(folder: string): Promise<string> {
+  const names = await readdir(folder);
+  if (names.includes('SKILL.md')) return 'SKILL.md';
+  return names.find((name) => name.toLowerCase() === 'skill.md') ?? 'SKILL.md';
 }
 
 const split = (output: string) => output.split('\0').filter(Boolean);

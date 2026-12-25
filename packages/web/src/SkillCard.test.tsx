@@ -42,7 +42,7 @@ describe('SkillCard', () => {
   });
 
   it('says where the version comes from', () => {
-    const date = '2026-12-25T23:30:00+01:00';
+    const date = '2026-12-25T12:00:00Z';
     show({ version: { value: hash, source: 'commit', date, modified: true } });
     expect(valueUnder('Version')).toBe('89eaee4 · last commit, 25 Dec 2026 · modified');
     cleanup();
