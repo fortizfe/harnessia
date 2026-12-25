@@ -28,9 +28,20 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
       - name: Run the packed package
         run: |
           npm pack -w harnessia
           package="$PWD/$(ls harnessia-*.tgz)"
           cd "$RUNNER_TEMP"
           npx --yes --package="$package" harnessia --json
+          npx --yes --package="$package" harnessia > panel.log 2>&1 &
+          for _ in $(seq 60); do
+            url=$(grep -oE 'http://127\.0\.0\.1:[0-9]+' panel.log || true)
+            [ -n "$url" ] && break
+            sleep 1
+          done
+          curl -fsS "$url/" | grep -q '<title>Harnessia</title>'
+          curl -fsS "$url/api/scan"
+          kill %1 || true
