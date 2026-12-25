@@ -38,6 +38,38 @@ describe('harnessia', () => {
     });
   });
 
+  it('serves the panel, even when no browser can be opened', async () => {
+    // An empty PATH leaves the command without `open` or `xdg-open`.
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => key.toUpperCase() !== 'PATH'),
+    );
+    const child = spawn(process.execPath, [command], {
+      env: { ...env, PATH: '', CLAUDE_CONFIG_DIR: configDir },
+    });
+    try {
+      const url = await new Promise<string>((resolve, reject) => {
+        let output = '';
+        child.stdout.on('data', (chunk) => {
+          output += chunk;
+          const found = /http:\/\/127\.0\.0\.1:\d+\/#[\w-]+/.exec(output);
+          if (found) resolve(found[0]);
+        });
+        child.on('close', () => reject(new Error(`Stopped: ${output}`)));
+      });
+
+      expect(await (await fetch(url)).text()).toContain('<title>Harnessia</title>');
+      const { origin, hash } = new URL(url);
+      const headers = { 'X-Harnessia-Token': hash.slice(1) };
+      expect(await (await fetch(`${origin}/api/scan`, { headers })).json()).toMatchObject(
+        {
+          skills: [{ name: 'one' }],
+        },
+      );
+    } finally {
+      child.kill();
+    }
+  });
+
   it('ends quietly when the reader closes the pipe early', async () => {
     const child = spawn(process.execPath, [command, '--json'], {
       env: { ...process.env, CLAUDE_CONFIG_DIR: configDir },
@@ -53,11 +85,11 @@ describe('harnessia', () => {
     expect(status).toBe(0);
   });
 
-  it.each([[[]], [['--nope']], [['extra']]])('shows the usage for %j', (args) => {
+  it.each([[['--nope']], [['extra']]])('shows the usage for %j', (args) => {
     const { status, stdout, stderr } = run(...args);
 
     expect(status).toBe(1);
     expect(stdout).toBe('');
-    expect(stderr).toContain('Usage: harnessia --json');
+    expect(stderr).toContain('Usage: harnessia [--json]');
   });
 });

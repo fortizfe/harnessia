@@ -19,6 +19,7 @@
   },
   "devDependencies": {
     "@harnessia/adapters": "*",
-    "@harnessia/core": "*"
+    "@harnessia/core": "*",
+    "@harnessia/server": "*"
   }
 }

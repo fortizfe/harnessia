@@ -1,7 +1,7 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
   "files": {
-    "includes": ["**", "!**/dist", "!.hu", "!specs"]
+    "includes": ["**", "!**/dist", "!.hu", "!specs", "!**/test-results"]
   },
   "formatter": {
     "indentStyle": "space",
@@ -34,7 +34,13 @@
   },
   "overrides": [
     {
-      "includes": ["**/*.test.ts", "**/vite.config.ts"],
+      "includes": [
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/vite.config.ts",
+        "e2e/**",
+        "playwright.config.ts"
+      ],
       "linter": {
         "rules": {
           "correctness": {

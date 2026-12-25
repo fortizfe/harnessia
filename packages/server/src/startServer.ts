@@ -1,0 +1,126 @@
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { readdir, readFile } from 'node:fs/promises';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { extname, join, relative, sep } from 'node:path';
+import type { ScanReport, ScanResult } from '@harnessia/core';
+
+export interface PanelServer {
+  url: string;
+  address: string;
+  close(): Promise<void>;
+}
+
+const HEADERS = {
+  'Content-Security-Policy':
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; " +
+    "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'Cache-Control': 'no-store',
+};
+
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+};
+
+interface Asset {
+  type: string;
+  body: Buffer;
+}
+
+export async function startServer(options: {
+  scan: () => Promise<ScanResult>;
+  assetsDir: string;
+}): Promise<PanelServer> {
+  const assets = await loadAssets(options.assetsDir);
+  // Only who has the address we print may read the scan, not other users of the machine.
+  // shortcut: while the browser starts, the address is visible in the process list; hand
+  // it over through a private file if shared machines ever matter that much.
+  const token = randomBytes(32).toString('base64url');
+  let running: Promise<ScanReport> | undefined;
+
+  function report(): Promise<ScanReport> {
+    running ??= options
+      .scan()
+      .then((result) => ({ ...result, scannedAt: new Date().toISOString() }))
+      .finally(() => {
+        running = undefined;
+      });
+    return running;
+  }
+
+  async function handle(request: IncomingMessage, response: ServerResponse) {
+    const send = (status: number, type: string, body: string | Buffer) => {
+      response.writeHead(status, { ...HEADERS, 'Content-Type': type }).end(body);
+    };
+    const json = (status: number, value: unknown) =>
+      send(status, 'application/json', JSON.stringify(value));
+
+    if (!isLocal(request)) return json(403, { error: 'Forbidden' });
+    if (request.method !== 'GET') return json(405, { error: 'Method not allowed' });
+
+    if (request.url === '/api/scan') {
+      if (!hasToken(request, token)) return json(401, { error: 'Missing session key' });
+      try {
+        return json(200, await report());
+      } catch (error) {
+        console.error(error);
+        return json(500, { error: 'The scan failed. See the terminal for details.' });
+      }
+    }
+
+    // Only files loaded at startup are served: a request never reaches the disk.
+    const asset = assets.get(request.url ?? '');
+    if (!asset) return json(404, { error: 'Not found' });
+    send(200, asset.type, asset.body);
+  }
+
+  const server = createServer(handle);
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject).listen(0, '127.0.0.1', resolve);
+  });
+  const { address, port } = server.address() as AddressInfo;
+
+  return {
+    // In the fragment, the key is never sent in a request line or a referrer.
+    url: `http://127.0.0.1:${port}/#${token}`,
+    address,
+    close: () =>
+      new Promise((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      }),
+  };
+}
+
+/** Refuses other host names (DNS rebinding) and pages from other origins. */
+function isLocal({ headers, socket }: IncomingMessage): boolean {
+  const { host, origin } = headers;
+  const port = socket.localPort;
+  if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) return false;
+  return origin === undefined || origin === `http://${host}`;
+}
+
+function hasToken({ headers }: IncomingMessage, token: string): boolean {
+  const sent = Buffer.from(String(headers['x-harnessia-token'] ?? ''));
+  return sent.length === token.length && timingSafeEqual(sent, Buffer.from(token));
+}
+
+async function loadAssets(dir: string): Promise<Map<string, Asset>> {
+  const assets = new Map<string, Asset>();
+  for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const file = join(entry.parentPath, entry.name);
+    const url = `/${relative(dir, file).split(sep).join('/')}`;
+    const type = TYPES[extname(file)] ?? 'application/octet-stream';
+    assets.set(url, { type, body: await readFile(file) });
+  }
+  const index = assets.get('/index.html');
+  if (index) assets.set('/', index);
+  return assets;
+}

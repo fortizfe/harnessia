@@ -3,6 +3,11 @@ export interface ScanResult {
   warnings: Warning[];
 }
 
+/** A scan as the API serves it. */
+export interface ScanReport extends ScanResult {
+  scannedAt: string;
+}
+
 export interface Skill {
   name: string;
   summary: string;
