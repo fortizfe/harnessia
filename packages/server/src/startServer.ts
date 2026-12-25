@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { AddressInfo } from 'node:net';
 import { extname, join, relative, sep } from 'node:path';
 import type { ScanReport, ScanResult } from '@harnessia/core';
+import { readPath } from './readPath';
 
 export interface PanelServer {
   url: string;
@@ -35,6 +36,11 @@ interface Asset {
 
 export async function startServer(options: {
   scan: () => Promise<ScanResult>;
+  /** Changes to the search folders. `add` gives the reason when it refuses one. */
+  folders: {
+    add: (path: string) => Promise<string | undefined>;
+    remove: (path: string) => Promise<void>;
+  };
   assetsDir: string;
 }): Promise<PanelServer> {
   const assets = await loadAssets(options.assetsDir);
@@ -45,13 +51,16 @@ export async function startServer(options: {
   let running: Promise<ScanReport> | undefined;
 
   function report(): Promise<ScanReport> {
-    running ??= options
+    if (running) return running;
+    const current = options
       .scan()
       .then((result) => ({ ...result, scannedAt: new Date().toISOString() }))
       .finally(() => {
-        running = undefined;
+        // After a change of folders, another scan may have taken its place.
+        if (running === current) running = undefined;
       });
-    return running;
+    running = current;
+    return current;
   }
 
   async function handle(request: IncomingMessage, response: ServerResponse) {
@@ -62,6 +71,31 @@ export async function startServer(options: {
       send(status, 'application/json', JSON.stringify(value));
 
     if (!isLocal(request)) return json(403, { error: 'Forbidden' });
+
+    // The only operation that takes a path; `folders` checks it before using it.
+    if (request.url === '/api/folders') {
+      if (!hasToken(request, token)) return json(401, { error: 'Missing session key' });
+      const { method } = request;
+      if (method !== 'POST' && method !== 'DELETE')
+        return json(405, { error: 'Method not allowed' });
+      const path = await readPath(request);
+      if (path === undefined) return json(400, { error: 'Invalid request' });
+      try {
+        const refused =
+          method === 'POST'
+            ? await options.folders.add(path)
+            : await options.folders.remove(path);
+        if (refused) return json(422, { error: refused });
+        running = undefined;
+        return json(200, {});
+      } catch (error) {
+        console.error(error);
+        return json(500, {
+          error: 'It could not be saved. See the terminal for details.',
+        });
+      }
+    }
+
     if (request.method !== 'GET') return json(405, { error: 'Method not allowed' });
 
     if (request.url === '/api/scan') {

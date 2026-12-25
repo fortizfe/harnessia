@@ -75,7 +75,9 @@ export type WarningKind =
   | 'unreadable'
   | 'duplicate-name'
   | 'git-missing'
-  | 'git-failed';
+  | 'git-failed'
+  | 'search-folder'
+  | 'invalid-config';
 
 export interface AgentAdapter {
   id: string;

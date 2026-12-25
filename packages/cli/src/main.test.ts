@@ -1,16 +1,18 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 // Runs the built command: `npm test` builds it first.
 const command = fileURLToPath(new URL('../dist/main.js', import.meta.url));
+let home: string;
 let configDir: string;
 
-beforeAll(async () => {
-  configDir = await mkdtemp(join(tmpdir(), 'harnessia-cli-'));
+beforeEach(async () => {
+  home = await realpath(await mkdtemp(join(tmpdir(), 'harnessia-cli-')));
+  configDir = join(home, '.claude');
   await mkdir(join(configDir, 'skills', 'one'), { recursive: true });
   await writeFile(
     join(configDir, 'skills', 'one', 'SKILL.md'),
@@ -18,12 +20,21 @@ beforeAll(async () => {
   );
 });
 
-afterAll(() => rm(configDir, { recursive: true, force: true }));
+afterEach(() => rm(home, { recursive: true, force: true }));
+
+/** Keeps the command away from the real home of who runs the tests. */
+const ownHome = () => ({
+  HOME: home,
+  USERPROFILE: home,
+  APPDATA: join(home, 'AppData'),
+  CLAUDE_CONFIG_DIR: configDir,
+});
 
 const run = (...args: string[]) =>
   spawnSync(process.execPath, [command, ...args], {
     encoding: 'utf8',
-    env: { ...process.env, CLAUDE_CONFIG_DIR: configDir },
+    cwd: home,
+    env: { ...process.env, ...ownHome() },
   });
 
 describe('harnessia', () => {
@@ -38,13 +49,42 @@ describe('harnessia', () => {
     });
   });
 
+  it('looks for projects in the usual folders, and in the saved ones after that', async () => {
+    for (const folder of ['code', 'work']) {
+      const skill = join(home, folder, 'app', '.claude', 'skills', `in-${folder}`);
+      await mkdir(skill, { recursive: true });
+      await writeFile(join(skill, 'SKILL.md'), '');
+    }
+    const cwd = join(home, 'code', 'app', '.claude');
+    const names = () => {
+      const env = { ...process.env, ...ownHome() };
+      const { stdout } = spawnSync(process.execPath, [command, '--json'], {
+        encoding: 'utf8',
+        cwd,
+        env,
+      });
+      return JSON.parse(stdout).skills.map((skill: { name: string }) => skill.name);
+    };
+    expect(names()).toEqual(['in-code', 'one']);
+
+    const parent = join(home, process.platform === 'win32' ? 'AppData' : '.config');
+    await mkdir(join(parent, 'harnessia'), { recursive: true });
+    const folders = [join(home, 'work')];
+    await writeFile(
+      join(parent, 'harnessia', 'config.json'),
+      JSON.stringify({ folders }),
+    );
+    expect(names()).toEqual(['in-work', 'one']);
+  });
+
   it('serves the panel, even when no browser can be opened', async () => {
     // An empty PATH leaves the command without `open` or `xdg-open`.
     const env = Object.fromEntries(
       Object.entries(process.env).filter(([key]) => key.toUpperCase() !== 'PATH'),
     );
     const child = spawn(process.execPath, [command], {
-      env: { ...env, PATH: '', CLAUDE_CONFIG_DIR: configDir },
+      cwd: home,
+      env: { ...env, PATH: '', ...ownHome() },
     });
     try {
       const url = await new Promise<string>((resolve, reject) => {

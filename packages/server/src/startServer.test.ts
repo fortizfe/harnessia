@@ -20,8 +20,12 @@ beforeAll(async () => {
 afterAll(() => rm(assetsDir, { recursive: true, force: true }));
 afterEach(() => server.close());
 
+const folders = { add: vi.fn(), remove: vi.fn() };
+
 async function start(scan: () => Promise<ScanResult> = async () => result) {
-  server = await startServer({ scan, assetsDir });
+  folders.add.mockReset().mockResolvedValue(undefined);
+  folders.remove.mockReset().mockResolvedValue(undefined);
+  server = await startServer({ scan, folders, assetsDir });
   return server;
 }
 
@@ -32,7 +36,12 @@ interface Reply {
 }
 
 /** `fetch` forbids setting `Host`, so requests go through `node:http`. */
-function get(path: string, headers: OutgoingHttpHeaders = {}, method = 'GET') {
+function get(
+  path: string,
+  headers: OutgoingHttpHeaders = {},
+  method = 'GET',
+  content = '',
+) {
   const { port, hash } = new URL(server.url);
   // Sends the session key unless a test says otherwise.
   const sent = { 'x-harnessia-token': hash.slice(1), ...headers };
@@ -47,9 +56,15 @@ function get(path: string, headers: OutgoingHttpHeaders = {}, method = 'GET') {
       );
     })
       .on('error', reject)
-      .end();
+      .end(content);
   });
 }
+
+const send = (method: string, body: string, headers: OutgoingHttpHeaders = {}) => {
+  // Node does not announce the body of a DELETE on its own; browsers do.
+  const type = { 'content-type': 'application/json', 'content-length': body.length };
+  return get('/api/folders', { ...type, ...headers }, method, body);
+};
 
 const port = () => new URL(server.url).port;
 
@@ -181,5 +196,79 @@ describe('startServer', () => {
     expect(log).toHaveBeenCalled();
     expect((await get('/api/scan')).status).toBe(200);
     log.mockRestore();
+  });
+
+  it('adds and removes a search folder', async () => {
+    await start();
+
+    expect((await send('POST', '{"path":"~/code"}')).status).toBe(200);
+    expect(folders.add).toHaveBeenCalledWith('~/code');
+    expect((await send('DELETE', '{"path":"/home/code"}')).status).toBe(200);
+    expect(folders.remove).toHaveBeenCalledWith('/home/code');
+  });
+
+  it('gives the reason when a folder is refused', async () => {
+    await start();
+    folders.add.mockResolvedValue('This folder does not exist.');
+
+    const reply = await send('POST', '{"path":"~/x"}');
+
+    expect(reply.status).toBe(422);
+    expect(JSON.parse(reply.body)).toEqual({ error: 'This folder does not exist.' });
+  });
+
+  it('says so when the configuration cannot be written', async () => {
+    await start();
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    folders.add.mockRejectedValue(new Error('EACCES /secret'));
+
+    const reply = await send('POST', '{"path":"~/x"}');
+
+    expect(reply.status).toBe(500);
+    expect(reply.body).not.toContain('secret');
+  });
+
+  it.each([
+    ['without the session key', { 'x-harnessia-token': '' }, '{"path":"~/x"}', 401],
+    ['from another origin', { origin: 'https://evil.example' }, '{"path":"~/x"}', 403],
+    ['as a plain form', { 'content-type': 'text/plain' }, '{"path":"~/x"}', 400],
+    ['that is not JSON', {}, '{', 400],
+    ['without a path', {}, '{"path":3}', 400],
+    ['that is null', {}, 'null', 400],
+    ['that is too big', {}, JSON.stringify({ path: 'x'.repeat(10_000) }), 400],
+  ])('refuses a change %s', async (_, headers, body, status) => {
+    await start();
+
+    expect((await send('POST', body, headers)).status).toBe(status);
+    expect(folders.add).not.toHaveBeenCalled();
+  });
+
+  it('accepts changes only where they belong', async () => {
+    await start();
+
+    expect((await send('PUT', '{"path":"~/x"}')).status).toBe(405);
+    expect((await get('/api/scan', {}, 'POST', '{"path":"~/x"}')).status).toBe(405);
+    expect((await get('/api/scan?path=/etc')).status).toBe(404);
+  });
+
+  it('does not answer with a scan that began before the change', async () => {
+    const scans: ((value: ScanResult) => void)[] = [];
+    await start(() => new Promise((resolve) => scans.push(resolve)));
+    const before = get('/api/scan');
+    await vi.waitFor(() => expect(scans).toHaveLength(1));
+
+    await send('POST', '{"path":"~/x"}');
+    const after = get('/api/scan');
+    await vi.waitFor(() => expect(scans).toHaveLength(2));
+    scans[0]?.(result);
+    await before;
+    const shared = get('/api/scan');
+    // A later request that is answered: by then the server has the previous one.
+    await get('/');
+    scans[1]?.({ ...result, folders: [{ path: '/new' }] });
+
+    expect(JSON.parse((await after).body).folders).toEqual([{ path: '/new' }]);
+    expect(JSON.parse((await shared).body).folders).toEqual([{ path: '/new' }]);
+    expect(scans).toHaveLength(2);
   });
 });
