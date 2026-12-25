@@ -1,11 +1,22 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
-  "files": { "includes": ["**", "!**/dist", "!.hu", "!specs"] },
-  "formatter": { "indentStyle": "space", "lineWidth": 90 },
-  "javascript": { "formatter": { "quoteStyle": "single" } },
+  "files": {
+    "includes": ["**", "!**/dist", "!.hu", "!specs"]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "lineWidth": 90
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single"
+    }
+  },
   "linter": {
     "rules": {
-      "correctness": { "noUndeclaredDependencies": "error" },
+      "correctness": {
+        "noUndeclaredDependencies": "error"
+      },
       "style": {
         "noRestrictedImports": {
           "level": "error",
@@ -20,5 +31,17 @@
         }
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["**/*.test.ts", "**/vite.config.ts"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUndeclaredDependencies": "off"
+          }
+        }
+      }
+    }
+  ]
 }
