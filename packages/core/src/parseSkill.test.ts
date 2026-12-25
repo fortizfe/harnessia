@@ -71,6 +71,21 @@ describe('parseSkill', () => {
     });
   });
 
+  it.each([
+    ['1.0', '1.0'],
+    ['"2.3.4"', '2.3.4'],
+    ['2026-01-02', '2026-01-02'],
+    ['', undefined],
+    ['[1, 2]', undefined],
+  ])('reads metadata.version %s as written', (written, expected) => {
+    expect(parse(`---\nmetadata:\n  version: ${written}\n---\n`).version).toBe(expected);
+  });
+
+  it('has no version without metadata, even with a top-level one', () => {
+    expect(parse('---\nversion: 9\n---\n').version).toBeUndefined();
+    expect(parse('---\nmetadata: text\n---\n').version).toBeUndefined();
+  });
+
   it('handles Windows line endings and a byte order mark', () => {
     expect(parse('\uFEFF---\r\nname: win\r\ndescription: ok\r\n---\r\n')).toMatchObject({
       name: 'win',

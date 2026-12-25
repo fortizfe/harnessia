@@ -13,6 +13,23 @@ export interface Skill {
   summary: string;
   realPath: string;
   installations: Installation[];
+  origin: Origin;
+  /** Missing only when the folder cannot be read. */
+  version?: Version;
+}
+
+export type Origin =
+  /** A git repository on this machine that tracks the skill. */
+  | { kind: 'repository'; name: string; path: string; url?: string }
+  /** What an installer wrote down, not checked against anything. */
+  | { kind: 'declared'; name: string; file: string; url?: string }
+  | { kind: 'unknown' };
+
+export interface Version {
+  value: string;
+  source: 'metadata' | 'commit' | 'hash';
+  date?: string;
+  modified?: boolean;
 }
 
 export interface Installation {
@@ -33,7 +50,9 @@ export type WarningKind =
   | 'missing-skill-file'
   | 'invalid-yaml'
   | 'unreadable'
-  | 'duplicate-name';
+  | 'duplicate-name'
+  | 'git-missing'
+  | 'git-failed';
 
 export interface AgentAdapter {
   id: string;

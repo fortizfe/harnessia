@@ -1,9 +1,10 @@
-import { parse } from 'yaml';
+import { isScalar, parseDocument } from 'yaml';
 
 export interface ParsedSkill {
   name: string;
   summary: string;
   invalidYaml: boolean;
+  version?: string;
 }
 
 const FRONTMATTER = /^---[ \t]*\n(?:([\s\S]*?)\n)?---[ \t]*(?:\n|$)/;
@@ -11,24 +12,33 @@ const FRONTMATTER = /^---[ \t]*\n(?:([\s\S]*?)\n)?---[ \t]*(?:\n|$)/;
 export function parseSkill(text: string, folderName: string): ParsedSkill {
   const source = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
   const match = FRONTMATTER.exec(source);
-  const data = match ? readMapping(match[1] ?? '') : undefined;
+  const frontmatter = match ? readFrontmatter(match[1] ?? '') : undefined;
+  const data = frontmatter?.data;
   const unclosed = !match && /^---[ \t]*\n/.test(source);
   const body = match ? source.slice(match[0].length) : source;
 
   return {
     name: asText(data?.name) || folderName,
     summary: asText(data?.description) || firstParagraph(body),
-    invalidYaml: unclosed || data === null,
+    invalidYaml: unclosed || frontmatter === null,
+    version: frontmatter?.version,
   };
 }
 
 /** Returns null when the text is not a valid YAML mapping. */
-function readMapping(yaml: string): Record<string, unknown> | null {
+function readFrontmatter(yaml: string) {
   try {
-    const value: unknown = parse(yaml, { logLevel: 'error' }) ?? {};
-    return typeof value === 'object' && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : null;
+    const document = parseDocument(yaml, { logLevel: 'error' });
+    const value: unknown = document.toJS() ?? {};
+    if (document.errors.length > 0 || typeof value !== 'object' || Array.isArray(value)) {
+      return null;
+    }
+    // The text as written: as a number, version 1.0 would become 1.
+    const version = document.getIn(['metadata', 'version'], true);
+    return {
+      data: value as Record<string, unknown>,
+      version: isScalar(version) ? version.source?.trim() || undefined : undefined,
+    };
   } catch {
     return null;
   }

@@ -63,13 +63,14 @@ describe('scan', () => {
 
     expect(result.warnings).toEqual([]);
     expect(result.skills.map((s) => s.name)).toEqual(['alpha', 'b']);
-    expect(result.skills[0]).toEqual({
+    expect(result.skills[0]).toMatchObject({
       name: 'alpha',
       summary: 'First',
       realPath: join(skills, 'a'),
       installations: [
         { path: join(skills, 'a'), agent: 'test-agent', scope: 'personal' },
       ],
+      origin: { kind: 'unknown' },
     });
   });
 

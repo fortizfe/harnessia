@@ -64,10 +64,17 @@ export async function scan(adapters: AgentAdapter[]): Promise<ScanResult> {
       return;
     }
 
-    const { name, summary, invalidYaml } = parseSkill(text, folderName);
+    const { name, summary, invalidYaml, version } = parseSkill(text, folderName);
     if (invalidYaml)
       warn('invalid-yaml', [path], 'The SKILL.md frontmatter is not valid');
-    skills.set(realPath, { name, summary, realPath, installations: [installation] });
+    skills.set(realPath, {
+      name,
+      summary,
+      realPath,
+      installations: [installation],
+      origin: { kind: 'unknown' },
+      version: version ? { value: version, source: 'metadata' } : undefined,
+    });
   }
 
   for (const adapter of adapters) {

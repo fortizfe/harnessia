@@ -19,12 +19,14 @@ const report: ScanReport = {
       summary: 'Writes release notes',
       realPath: '/repo/alpha',
       installations: [installation('/a'), installation('/b')],
+      origin: { kind: 'unknown' },
     },
     {
       name: 'beta',
       summary: '<img src=x onerror=alert(1)>',
       realPath: '/repo/beta',
       installations: [installation('/c')],
+      origin: { kind: 'unknown' },
     },
   ],
   warnings: [
