@@ -1,11 +1,7 @@
 import {
   chmod,
-  lstat,
   mkdir,
   mkdtemp,
-  readdir,
-  readFile,
-  readlink,
   realpath,
   rm,
   symlink,
@@ -16,6 +12,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AgentAdapter } from './model';
 import { scan } from './scan';
+import { fingerprint, writeSkill as skill } from './testing';
 
 let base: string;
 let skills: string;
@@ -33,26 +30,7 @@ const adapter = (root = skills): AgentAdapter => ({
   locate: async () => [{ path: root, scope: 'personal', skip: ['synced'] }],
 });
 
-async function skill(dir: string, content = '---\ndescription: d\n---\n') {
-  await mkdir(dir, { recursive: true });
-  await writeFile(join(dir, 'SKILL.md'), content);
-  return dir;
-}
-
 const link = (target: string, path: string) => symlink(target, path, 'dir');
-
-/** Content, modification time and link target of every entry, without following links. */
-async function fingerprint(path: string): Promise<string[]> {
-  const stats = await lstat(path);
-  const own = `${path} ${stats.mtimeMs}`;
-  if (stats.isSymbolicLink()) return [`${own} -> ${await readlink(path)}`];
-  if (stats.isFile()) return [`${own} ${await readFile(path, 'utf8')}`];
-  const children = await readdir(path);
-  const nested = await Promise.all(
-    children.sort().map((c) => fingerprint(join(path, c))),
-  );
-  return [own, ...nested.flat()];
-}
 
 describe('scan', () => {
   it('lists each skill with its real path and installation', async () => {

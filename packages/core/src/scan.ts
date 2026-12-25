@@ -1,6 +1,7 @@
 import type { Dirent } from 'node:fs';
 import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
+import { addSources } from './addSources';
 import type { AgentAdapter, ScanResult, Skill, Warning, WarningKind } from './model';
 import { parseSkill } from './parseSkill';
 
@@ -100,6 +101,7 @@ export async function scan(adapters: AgentAdapter[]): Promise<ScanResult> {
     warn('duplicate-name', paths, `Different skills are named "${name}"`);
   }
 
+  warnings.push(...(await addSources(sorted)));
   return { skills: sorted, warnings };
 }
 
