@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -36,6 +36,21 @@ describe('harnessia', () => {
       skills: [{ name: 'one', summary: 'First' }],
       warnings: [],
     });
+  });
+
+  it('ends quietly when the reader closes the pipe early', async () => {
+    const child = spawn(process.execPath, [command, '--json'], {
+      env: { ...process.env, CLAUDE_CONFIG_DIR: configDir },
+    });
+    child.stdout.destroy();
+    let stderr = '';
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
+    const status = await new Promise((done) => child.on('close', done));
+
+    expect(stderr).toBe('');
+    expect(status).toBe(0);
   });
 
   it.each([[[]], [['--nope']], [['extra']]])('shows the usage for %j', (args) => {
