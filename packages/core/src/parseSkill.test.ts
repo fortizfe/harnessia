@@ -20,6 +20,16 @@ describe('parseSkill', () => {
     expect(parse(`---\nname: a\n---\n${body}`).summary).toBe('First line second line');
   });
 
+  it.each([
+    ['indented', '  ```sh\nrm -rf x\n  ```\n\nReal text'],
+    ['longer than the ones inside', '````md\n```\nrm -rf x\n````\n\nReal text'],
+    ['never closed', 'Real text\n\n```sh\nrm -rf x'],
+    ['never closed, with nothing before', '```sh\n\nrm -rf x\n\nReal text'],
+  ])('never takes the summary from a code block that is %s', (kind, body) => {
+    const expected = kind === 'never closed, with nothing before' ? '' : 'Real text';
+    expect(parse(body).summary).toBe(expected);
+  });
+
   it('leaves the summary empty when there is nothing to take', () => {
     expect(parse('# Only a title\n').summary).toBe('');
     expect(parse('').summary).toBe('');

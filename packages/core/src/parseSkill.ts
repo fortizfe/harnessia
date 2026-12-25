@@ -41,7 +41,8 @@ function asText(value: unknown): string {
 function firstParagraph(body: string): string {
   const prose = body
     .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/^(```|~~~)[\s\S]*?^\1.*$/gm, '')
+    // A fence may be indented up to three spaces and, unclosed, runs to the end.
+    .replace(/^ {0,3}(`{3,}|~{3,})[\s\S]*?(^ {0,3}\1.*$|(?![\s\S]))/gm, '')
     .replace(/^(#{1,6}\s.*|---+)$/gm, '');
   const paragraph = prose.split(/\n\s*\n/).find((block) => block.trim());
   return paragraph ? paragraph.trim().replace(/\s*\n\s*/g, ' ') : '';
