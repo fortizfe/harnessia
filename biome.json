@@ -34,7 +34,13 @@
   },
   "overrides": [
     {
-      "includes": ["**/*.test.ts", "**/vite.config.ts"],
+      "includes": [
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/vite.config.ts",
+        "e2e/**",
+        "playwright.config.ts"
+      ],
       "linter": {
         "rules": {
           "correctness": {
