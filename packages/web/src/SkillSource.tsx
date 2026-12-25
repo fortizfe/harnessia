@@ -23,7 +23,7 @@ export function SkillSource({ skill }: { skill: Skill }) {
         </summary>
         <dl className="paths">
           <dt>Installed at</dt>
-          {installations.map(({ path }) => (
+          {[...new Set(installations.map(({ path }) => path))].map((path) => (
             <dd key={path}>{path}</dd>
           ))}
           <dt>Real path</dt>

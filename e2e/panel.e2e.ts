@@ -1,10 +1,19 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { mkdir, mkdtemp, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  realpath,
+  rename,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
+let home: string;
 let configDir: string;
 let panel: ChildProcess;
 let url: string;
@@ -47,7 +56,15 @@ async function startPanel(): Promise<{ child: ChildProcess; url: string }> {
     Object.entries(process.env).filter(([key]) => key.toUpperCase() !== 'PATH'),
   );
   const child = spawn(process.execPath, [resolve('packages/cli/dist/main.js')], {
-    env: { ...env, PATH: await gitOnlyPath(), CLAUDE_CONFIG_DIR: configDir },
+    env: {
+      ...env,
+      PATH: await gitOnlyPath(),
+      HOME: home,
+      USERPROFILE: home,
+      APPDATA: join(home, 'AppData'),
+      CLAUDE_CONFIG_DIR: configDir,
+    },
+    cwd: join(home, 'empty'),
   });
   const found = await new Promise<string>((done, fail) => {
     child.stdout?.on('data', (chunk) => {
@@ -60,7 +77,16 @@ async function startPanel(): Promise<{ child: ChildProcess; url: string }> {
 }
 
 test.beforeAll(async () => {
-  configDir = await mkdtemp(join(tmpdir(), 'harnessia-e2e-'));
+  home = await realpath(await mkdtemp(join(tmpdir(), 'harnessia-e2e-')));
+  configDir = join(home, '.claude');
+  await mkdir(join(home, 'work', 'app', '.claude', 'skills', 'deploy'), {
+    recursive: true,
+  });
+  await writeFile(
+    join(home, 'work', 'app', '.claude', 'skills', 'deploy', 'SKILL.md'),
+    'Ship',
+  );
+  await mkdir(join(home, 'empty'));
   await addSkill('release-notes', 'Write release notes from the git history');
   await addSkill('review', `Review a change. ${'A long description. '.repeat(30)}`);
   await addSkill(`unbroken-${'x'.repeat(80)}`, 'A very long name');
@@ -75,7 +101,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   panel.kill();
-  await rm(configDir, { recursive: true, force: true });
+  await rm(home, { recursive: true, force: true });
 });
 
 test('lists, searches and warns, talking only to the local server', async ({ page }) => {
@@ -87,7 +113,7 @@ test('lists, searches and warns, talking only to the local server', async ({ pag
   await expect(page.getByText('The link target does not exist')).toBeVisible();
 
   await page.getByRole('searchbox').fill('git history');
-  await expect(page.getByRole('status')).toHaveText('1 skill');
+  await expect(page.getByRole('status', { name: 'Results' })).toHaveText('1 skill');
 
   expect([...origins]).toEqual([new URL(url).origin]);
 });
@@ -108,6 +134,31 @@ test('shows where each skill comes from, without credentials', async ({ page }) 
   await expect(page.locator('body')).not.toContainText('secret');
 });
 
+test('filters by scope and changes the search folders', async ({ page }) => {
+  await page.goto(url);
+  const results = page.getByRole('status', { name: 'Results' });
+  await expect(results).toHaveText('3 skills');
+
+  await page.getByText('Search folders (1)').click();
+  await page.getByRole('textbox', { name: 'Add a folder' }).fill('/');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('outside your home');
+
+  await page.getByRole('textbox', { name: 'Add a folder' }).fill('~/work');
+  await page.keyboard.press('Enter');
+  await expect(results).toHaveText('4 skills');
+  await page.getByRole('combobox', { name: 'Scope' }).selectOption('Project');
+  await expect(results).toHaveText('1 skill');
+  await expect(page.getByText('project · app')).toBeVisible();
+
+  await page.reload();
+  await expect(results).toHaveText('4 skills');
+  await page.getByText('Search folders (2)').click();
+  await page.getByRole('button', { name: /^Remove/ }).click();
+  await expect(results).toHaveText('3 skills');
+  await expect(page.locator('.folders summary')).toBeFocused();
+});
+
 test('shows nothing without the session key', async ({ page }) => {
   await page.goto(new URL(url).origin);
 
@@ -117,7 +168,7 @@ test('shows nothing without the session key', async ({ page }) => {
 
 test('rescans on Refresh', async ({ page }) => {
   await page.goto(url);
-  await expect(page.getByRole('status')).toHaveText('3 skills');
+  await expect(page.getByRole('status', { name: 'Results' })).toHaveText('3 skills');
 
   await addSkill('added-later', 'New');
   await page.getByRole('button', { name: 'Refresh' }).click();
@@ -132,7 +183,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.goto(url);
     await expect(page.getByRole('heading', { name: 'review' })).toBeVisible();
 
-    for (const summary of await page.locator('.card summary').all())
+    for (const summary of await page.locator('.card summary, .folders summary').all())
       await summary.click();
     const { violations } = await new AxeBuilder({ page }).analyze();
 
@@ -146,14 +197,14 @@ for (const width of [360, 1280]) {
     await page.goto(url);
     await expect(page.getByRole('heading', { name: 'review' })).toBeVisible();
 
-    for (const summary of await page.locator('.card summary').all())
+    for (const summary of await page.locator('.card summary, .folders summary').all())
       await summary.click();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
     );
     expect(overflow).toBeLessThanOrEqual(0);
 
-    for (const target of await page.locator('button, input, summary').all()) {
+    for (const target of await page.locator('button, input, select, summary').all()) {
       const box = await target.boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(44);
       expect(box?.width).toBeGreaterThanOrEqual(44);
@@ -168,6 +219,9 @@ test('works with the keyboard, showing the focus', async ({ page }) => {
   for (const control of [
     page.getByRole('button', { name: 'Refresh' }),
     page.getByRole('searchbox'),
+    page.getByRole('combobox', { name: 'Scope' }),
+    page.getByRole('combobox', { name: 'Origin' }),
+    page.locator('.folders summary'),
     page.locator('.warnings summary'),
   ]) {
     await page.keyboard.press('Tab');

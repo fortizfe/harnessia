@@ -74,6 +74,7 @@ main {
 
 button,
 input,
+select,
 summary {
   min-height: 2.75rem;
   font: inherit;
@@ -97,6 +98,14 @@ button[aria-disabled="true"] {
   cursor: progress;
 }
 
+select {
+  padding: 0 0.75rem;
+  border: 1px solid var(--muted);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--text);
+}
+
 input {
   width: 100%;
   margin-bottom: 1rem;
@@ -105,6 +114,77 @@ input {
   border-radius: 0.75rem;
   background: var(--surface);
   color: var(--text);
+}
+
+.filters,
+.folders form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.filters {
+  /* As tall as with its button, so that nothing moves when it appears. */
+  min-height: 2.75rem;
+}
+
+.filter {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.folders {
+  margin: 0.5rem 0;
+}
+
+.folders p {
+  margin: 0 0 0.5rem;
+}
+
+.folders ul {
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.folders li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.folders li button {
+  flex-shrink: 0;
+  border: 1px solid var(--muted);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.folders form input {
+  flex: 1 1 12rem;
+  width: auto;
+  margin: 0;
+}
+
+.folders .problem {
+  margin-top: 0.5rem;
+  color: var(--warning);
+}
+
+.note,
+li .problem {
+  display: block;
+  font-size: 0.875rem;
+}
+
+.note {
+  color: var(--muted);
 }
 
 :focus-visible {

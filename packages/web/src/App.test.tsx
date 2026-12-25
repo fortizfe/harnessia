@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { ScanReport } from '@harnessia/core';
+import type { ScanReport, Skill } from '@harnessia/core';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -42,7 +42,7 @@ const report: ScanReport = {
 const ok = (body: ScanReport) => new Response(JSON.stringify(body));
 
 function serve(...replies: (() => Promise<Response>)[]) {
-  const fetch = vi.fn(async () => ok(report));
+  const fetch = vi.fn(async (..._: Parameters<typeof globalThis.fetch>) => ok(report));
   for (const reply of replies) fetch.mockImplementationOnce(reply);
   vi.stubGlobal('fetch', fetch);
   return fetch;
@@ -100,11 +100,11 @@ describe('App', () => {
     serve();
     render(<App />);
     await loaded();
-    expect(screen.getByRole('status').textContent).toBe('2 skills');
+    expect(screen.getByRole('status', { name: 'Results' }).textContent).toBe('2 skills');
 
     await user.type(searchBox(), 'RELEASE');
     expect(names()).toEqual(['alpha']);
-    expect(screen.getByRole('status').textContent).toBe('1 skill');
+    expect(screen.getByRole('status', { name: 'Results' }).textContent).toBe('1 skill');
 
     await user.clear(searchBox());
     await user.type(searchBox(), 'bet');
@@ -118,7 +118,7 @@ describe('App', () => {
     await loaded();
 
     await user.type(searchBox(), 'nothing');
-    await user.click(screen.getByRole('button', { name: 'Clear search' }));
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
 
     expect(names()).toEqual(['alpha', 'beta']);
     expect(document.activeElement).toBe(searchBox());
@@ -219,5 +219,152 @@ describe('App', () => {
 
     expect((await screen.findByRole('alert')).textContent).toContain('The scan failed');
     expect(screen.getByRole('button', { name: 'Retry' })).toBeDefined();
+  });
+
+  const select = (name: string, value: string) =>
+    userEvent.selectOptions(screen.getByRole('combobox', { name }), value);
+
+  it('combines scope, origin and search, and clears them at once', async () => {
+    const [alpha, beta] = report.skills as [Skill, Skill];
+    const project = {
+      ...installation('/p'),
+      scope: 'project' as const,
+      project: '/code/app',
+    };
+    serve(async () =>
+      ok({
+        ...report,
+        skills: [
+          { ...alpha, installations: [installation('/a'), project] },
+          { ...beta, origin: { kind: 'declared', name: 'x', file: '/f' } },
+          { ...beta, name: 'gamma', realPath: '/g', installations: [project] },
+        ],
+      }),
+    );
+    render(<App />);
+    await loaded();
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+
+    await select('Scope', 'Project');
+    expect(names()).toEqual(['alpha', 'gamma']);
+    expect(screen.getByRole('status', { name: 'Results' }).textContent).toBe('2 skills');
+    await select('Scope', 'Personal');
+    expect(names()).toEqual(['alpha', 'beta']);
+    await select('Origin', 'Declared');
+    expect(names()).toEqual(['beta']);
+    await userEvent.type(searchBox(), 'alpha');
+    expect(names()).toEqual([]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(names()).toEqual(['alpha', 'beta', 'gamma']);
+    expect(document.activeElement).toBe(searchBox());
+  });
+
+  describe('search folders', () => {
+    const folders = [
+      { path: '/home/code' },
+      { path: '/home/gone', problem: 'This folder does not exist.' },
+      { path: '/home/app', current: true },
+    ];
+    const withFolders = async () => ok({ ...report, folders });
+    const added = async () => ok({ ...report, folders: [{ path: '/home/new' }] });
+
+    async function open(...replies: (() => Promise<Response>)[]) {
+      const fetch = serve(withFolders, ...replies);
+      render(<App />);
+      await loaded();
+      await userEvent.click(screen.getByText('Search folders (3)'));
+      return fetch;
+    }
+    const field = () => screen.getByRole('textbox', { name: 'Add a folder' });
+
+    it('are listed, and the current one cannot be removed', async () => {
+      await open();
+
+      expect(screen.getByText('/home/app').closest('li')?.textContent).toContain(
+        'Current folder',
+      );
+      expect(screen.getByText('/home/gone').closest('li')?.textContent).toContain(
+        'does not exist',
+      );
+      const buttons = screen.getAllByRole('button', { name: /^Remove/ });
+      expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
+        'Remove /home/code',
+        'Remove /home/gone',
+      ]);
+    });
+
+    it('are added, scanning again', async () => {
+      const fetch = await open(async () => new Response('{}'), added);
+
+      await userEvent.type(field(), '~/new{Enter}');
+
+      expect(await screen.findByText('/home/new')).toBeDefined();
+      expect(fetch).toHaveBeenNthCalledWith(2, '/api/folders', {
+        method: 'POST',
+        headers: {
+          'X-Harnessia-Token': 'session-key',
+          'Content-Type': 'application/json',
+        },
+        body: '{"path":"~/new"}',
+      });
+      expect((field() as HTMLInputElement).value).toBe('');
+      expect(screen.getByText('Folder added')).toBeDefined();
+    });
+
+    it('explain next to the field why one is refused, and keep it', async () => {
+      const refusal = JSON.stringify({ error: 'This is not a folder.' });
+      await open(async () => new Response(refusal, { status: 422 }));
+
+      await userEvent.type(field(), '~/file{Enter}');
+
+      const message = await screen.findByText('This is not a folder.');
+      expect(message.getAttribute('role')).toBe('alert');
+      expect(field().getAttribute('aria-describedby')).toBe(message.id);
+      expect(field().getAttribute('aria-invalid')).toBe('true');
+      expect((field() as HTMLInputElement).value).toBe('~/file');
+      expect(document.activeElement).toBe(field());
+    });
+
+    it('say so when the server is gone', async () => {
+      await open(async () => {
+        throw new TypeError('Failed to fetch');
+      });
+
+      await userEvent.type(field(), '~/x{Enter}');
+
+      expect((await screen.findByRole('alert')).textContent).toContain('still running');
+    });
+
+    it('are removed without losing the focus', async () => {
+      const fetch = await open(async () => new Response('{}'), added);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Remove /home/code' }));
+
+      expect(await screen.findByText('Folder removed')).toBeDefined();
+      expect(fetch.mock.calls[1]).toMatchObject([
+        '/api/folders',
+        { method: 'DELETE', body: '{"path":"/home/code"}' },
+      ]);
+      expect(document.activeElement?.tagName).toBe('SUMMARY');
+    });
+
+    it('show the result of the last scan, even if an older one ends later', async () => {
+      let finishOld = (_: Response) => {};
+      const old = () =>
+        new Promise<Response>((resolve) => {
+          finishOld = resolve;
+        });
+      await open(old, async () => new Response('{}'), added);
+      fireEvent.click(refreshButton());
+
+      await userEvent.type(field(), '~/new{Enter}');
+      expect(await screen.findByText('/home/new')).toBeDefined();
+      finishOld(await withFolders());
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(screen.getByText('/home/new')).toBeDefined();
+      expect(refreshButton().getAttribute('aria-disabled')).toBe('false');
+    });
   });
 });

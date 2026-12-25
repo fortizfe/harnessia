@@ -81,4 +81,30 @@ describe('SkillCard', () => {
     expect(valueUnder('Real path')).toBe('/repo/alpha');
     expect(valueUnder('Remote')).toBe(url);
   });
+
+  it('names the project and the plugin of each installation', () => {
+    const plugin = { name: 'tools@market', version: '1', file: '/f' };
+    const base = { path: '/x', agent: 'a' };
+    show({
+      installations: [
+        { ...base, scope: 'personal' },
+        { ...base, scope: 'project', project: '/code/app' },
+        { ...base, scope: 'plugin', plugin },
+        { ...base, scope: 'plugin', plugin, project: 'C:\\code\\web' },
+        { ...base, scope: 'synced' },
+        { ...base, scope: 'synced', plugin },
+      ],
+    });
+
+    for (const text of [
+      'personal',
+      'project · app',
+      'plugin · tools@market · user',
+      'plugin · tools@market · web',
+      'synced',
+      'synced · tools@market',
+    ]) {
+      expect(screen.getByText(text)).toBeDefined();
+    }
+  });
 });
