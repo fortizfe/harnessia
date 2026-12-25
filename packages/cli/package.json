@@ -1,0 +1,24 @@
+{
+  "name": "harnessia",
+  "version": "0.1.0",
+  "description": "See which AI harness is set up on your machine",
+  "license": "MIT",
+  "repository": "github:fortizfe/harnessia",
+  "type": "module",
+  "bin": {
+    "harnessia": "dist/main.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "@harnessia/adapters": "*",
+    "@harnessia/core": "*"
+  }
+}
