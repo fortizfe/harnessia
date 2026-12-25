@@ -1,0 +1,48 @@
+import { spawnSync } from 'node:child_process';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+// Runs the built command: `npm test` builds it first.
+const command = fileURLToPath(new URL('../dist/main.js', import.meta.url));
+let configDir: string;
+
+beforeAll(async () => {
+  configDir = await mkdtemp(join(tmpdir(), 'harnessia-cli-'));
+  await mkdir(join(configDir, 'skills', 'one'), { recursive: true });
+  await writeFile(
+    join(configDir, 'skills', 'one', 'SKILL.md'),
+    '---\nname: one\ndescription: First\n---\n',
+  );
+});
+
+afterAll(() => rm(configDir, { recursive: true, force: true }));
+
+const run = (...args: string[]) =>
+  spawnSync(process.execPath, [command, ...args], {
+    encoding: 'utf8',
+    env: { ...process.env, CLAUDE_CONFIG_DIR: configDir },
+  });
+
+describe('harnessia', () => {
+  it('prints the scan as JSON and nothing else', () => {
+    const { status, stdout, stderr } = run('--json');
+
+    expect(stderr).toBe('');
+    expect(status).toBe(0);
+    expect(JSON.parse(stdout)).toMatchObject({
+      skills: [{ name: 'one', summary: 'First' }],
+      warnings: [],
+    });
+  });
+
+  it.each([[[]], [['--nope']], [['extra']]])('shows the usage for %j', (args) => {
+    const { status, stdout, stderr } = run(...args);
+
+    expect(status).toBe(1);
+    expect(stdout).toBe('');
+    expect(stderr).toContain('Usage: harnessia --json');
+  });
+});
