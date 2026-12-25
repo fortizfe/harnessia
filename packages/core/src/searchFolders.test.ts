@@ -125,6 +125,29 @@ describe('search folders', () => {
     },
   );
 
+  it('are the real ones, once each, however the file is written', async () => {
+    await symlink(code, join(home, 'alias'), 'junction');
+    const dev = `${join(home, 'dev')}${sep}`;
+    await writeConfig(JSON.stringify({ folders: ['~/code', join(home, 'alias'), dev] }));
+
+    expect(await open(code).list()).toEqual({
+      folders: [{ path: code }, { path: join(home, 'dev') }],
+      warnings: [],
+    });
+    expect(await open().add('~/code')).toContain('already');
+    await open().remove(code);
+    expect(await saved()).toEqual({ folders: [join(home, 'dev')] });
+  });
+
+  it('that no longer exist can be removed', async () => {
+    const gone = join(home, 'gone');
+    await writeConfig(JSON.stringify({ folders: [gone, code] }));
+
+    await open().remove(gone);
+
+    expect(await saved()).toEqual({ folders: [code] });
+  });
+
   it('that disappear or move out of the home stay in the list with a warning', async () => {
     await symlink(join(base, 'outside'), join(home, 'link'), 'junction');
     const gone = join(home, 'gone');

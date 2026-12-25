@@ -59,6 +59,24 @@ export function createSearchFolders(options: {
     };
   }
 
+  /** Real paths, once each, whatever way they are written in the file. */
+  async function readFolders(): Promise<{
+    folders: SearchFolder[];
+    warnings: Warning[];
+  }> {
+    const { paths, warnings } = await readSaved();
+    const folders = new Map<string, SearchFolder>();
+    for (const saved of paths) {
+      const result = await check(saved);
+      if ('path' in result) folders.set(result.path, { path: result.path });
+      else {
+        folders.set(saved, { path: saved, problem: result.problem });
+        warnings.push({ kind: 'search-folder', paths: [saved], message: result.problem });
+      }
+    }
+    return { folders: [...folders.values()], warnings };
+  }
+
   async function findUsual(): Promise<string[]> {
     const checked = await Promise.all(USUAL.map((name) => check(join(home, name))));
     // On a disk that ignores case, two names could be the same folder.
@@ -85,26 +103,13 @@ export function createSearchFolders(options: {
 
   return {
     async list(): Promise<{ folders: SearchFolder[]; warnings: Warning[] }> {
-      const { paths, warnings } = await readSaved();
-      const folders: SearchFolder[] = [];
-      for (const path of paths) {
-        const result = await check(path);
-        if ('path' in result) folders.push({ path });
-        else {
-          folders.push({ path, problem: result.problem });
-          warnings.push({
-            kind: 'search-folder',
-            paths: [path],
-            message: result.problem,
-          });
-        }
-      }
-
+      const { folders, warnings } = await readFolders();
       const current = await realpath(options.current).catch(() => options.current);
       const realHome = await realpath(home).catch(() => home);
       // Above the home there is nothing to look for: only the home is searched.
       const path = isInside(realHome, current) ? realHome : current;
-      if (!paths.includes(path)) folders.push({ path, current: true });
+      if (!folders.some((folder) => folder.path === path))
+        folders.push({ path, current: true });
       return { folders, warnings };
     },
 
@@ -113,7 +118,7 @@ export function createSearchFolders(options: {
       return change(async () => {
         const result = await check(typed);
         if ('problem' in result) return result.problem;
-        const { paths } = await readSaved();
+        const paths = (await readFolders()).folders.map((folder) => folder.path);
         if (paths.includes(result.path)) return 'This folder is already in the list.';
         await save([...paths, result.path]);
         return undefined;
@@ -122,7 +127,7 @@ export function createSearchFolders(options: {
 
     remove(path: string): Promise<void> {
       return change(async () => {
-        const { paths } = await readSaved();
+        const paths = (await readFolders()).folders.map((folder) => folder.path);
         await save(paths.filter((saved) => saved !== path));
       });
     },

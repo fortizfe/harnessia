@@ -97,6 +97,17 @@ describe('project skills', () => {
     expect(await rootsOf('project', join(base, 'home'))).toEqual([]);
   });
 
+  it('are looked for in the data of other applications only when asked', async () => {
+    const home = join(base, 'home');
+    vi.stubEnv('HOME', home);
+    vi.stubEnv('USERPROFILE', home);
+    const library = join(home, 'Library');
+    await mkdir(join(library, 'app', '.claude', 'skills'), { recursive: true });
+
+    expect(await rootsOf('project', home)).toEqual([]);
+    expect(await rootsOf('project', library)).toHaveLength(1);
+  });
+
   it('are found through a linked skills folder', async () => {
     await mkdir(join(code, 'app', '.agents', 'skills'), { recursive: true });
     await mkdir(join(code, 'app', '.claude'));

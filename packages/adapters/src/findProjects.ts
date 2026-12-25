@@ -21,11 +21,12 @@ export async function findProjects(
 ): Promise<{ found: string[]; warnings: Warning[] }> {
   const found: string[] = [];
   const unreadable: string[] = [];
-  const home = homedir();
-  // Data of other applications, which may even be on a remote disk.
-  const seen = new Set([config, join(home, 'Library'), join(home, 'AppData')]);
-  const real = await realpath(config).catch(() => config);
-  seen.add(real);
+  // Real paths, like those of the search folders.
+  const own = await realpath(config).catch(() => config);
+  const home = await realpath(homedir()).catch(homedir);
+  // Data of other applications, which may even be on a remote disk: only if asked for.
+  const skipped = new Set([join(home, 'Library'), join(home, 'AppData')]);
+  const seen = new Set([own]);
 
   let level = folders;
   while (level.length > 0) {
@@ -45,8 +46,9 @@ export async function findProjects(
           for (const entry of entries) {
             if (!entry.isDirectory() || SKIPPED.has(entry.name)) continue;
             const child = join(path, entry.name);
+            if (skipped.has(child)) continue;
             next.push(child);
-            if (entry.name !== '.claude' || child === config || child === real) continue;
+            if (entry.name !== '.claude' || child === own) continue;
             const skills = join(child, 'skills');
             const hasSkills = await access(skills).then(
               () => true,

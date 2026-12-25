@@ -76,6 +76,13 @@ async function startPanel(): Promise<{ child: ChildProcess; url: string }> {
   return { child, url: found };
 }
 
+/** Windows does not delete the folder a running program is in, so this waits. */
+function stop(child: ChildProcess) {
+  const closed = new Promise((done) => child.on('close', done));
+  child.kill();
+  return closed;
+}
+
 test.beforeAll(async () => {
   home = await realpath(await mkdtemp(join(tmpdir(), 'harnessia-e2e-')));
   configDir = join(home, '.claude');
@@ -100,7 +107,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  panel.kill();
+  await stop(panel);
   await rm(home, { recursive: true, force: true });
 });
 
@@ -250,8 +257,7 @@ test('says so when the server stops', async ({ page }) => {
   await page.goto(own.url);
   await expect(page.getByRole('heading', { name: 'review' })).toBeVisible();
 
-  own.child.kill();
-  await new Promise((done) => own.child.on('close', done));
+  await stop(own.child);
   await page.getByRole('button', { name: 'Refresh' }).click();
 
   await expect(page.getByRole('alert')).toContainText('Is it still running');

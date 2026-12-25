@@ -107,6 +107,8 @@ describe('harnessia', () => {
       );
     } finally {
       child.kill();
+      // Windows does not delete the folder a running program is in.
+      await new Promise((done) => child.on('close', done));
     }
   });
 
