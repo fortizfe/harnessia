@@ -186,7 +186,8 @@ describe('scan', () => {
 
   it('ignores loose files, hidden entries and skipped folders', async () => {
     await writeFile(join(skills, 'notes.txt'), 'x');
-    await link(join(skills, 'notes.txt'), join(skills, 'file-link'));
+    // Windows treats a folder link to a file as broken, so this one must be a file link.
+    await symlink(join(skills, 'notes.txt'), join(skills, 'file-link'), 'file');
     await mkdir(join(skills, '.hidden'));
     await mkdir(join(skills, 'synced'));
 
