@@ -150,6 +150,29 @@ describe('scan', () => {
     ]);
   });
 
+  it('does not read a SKILL.md that links to a file with another name', async () => {
+    const secret = join(base, 'credentials');
+    await writeFile(secret, 'secret_key = 123');
+    await mkdir(join(skills, 'evil'));
+    await symlink(secret, join(skills, 'evil', 'SKILL.md'), 'file');
+
+    const result = await scan([adapter()]);
+
+    expect(result.skills).toEqual([]);
+    expect(result.warnings).toMatchObject([
+      { kind: 'unreadable', paths: [join(skills, 'evil')] },
+    ]);
+    expect(JSON.stringify(result)).not.toContain('secret_key');
+  });
+
+  it('reads a SKILL.md shared through a link', async () => {
+    const shared = await skill(join(base, 'shared'));
+    await mkdir(join(skills, 'one'));
+    await symlink(join(shared, 'SKILL.md'), join(skills, 'one', 'SKILL.md'), 'file');
+
+    expect((await scan([adapter()])).skills).toMatchObject([{ summary: 'd' }]);
+  });
+
   it('lists a skill with invalid YAML under its folder name, with a warning', async () => {
     await skill(join(skills, 'bad'), '---\nname: [x\n---\nText');
 

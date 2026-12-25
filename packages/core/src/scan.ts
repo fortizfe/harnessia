@@ -1,6 +1,6 @@
 import type { Dirent } from 'node:fs';
 import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import type { AgentAdapter, ScanResult, Skill, Warning, WarningKind } from './model';
 import { parseSkill } from './parseSkill';
 
@@ -49,6 +49,11 @@ export async function scan(adapters: AgentAdapter[]): Promise<ScanResult> {
     try {
       const file = join(realPath, 'SKILL.md');
       // Skill content is untrusted: reading a pipe or a device could hang the scan.
+      // A link to any other file could put its content, such as a secret, in the output.
+      if (basename(await realpath(file)).toLowerCase() !== 'skill.md') {
+        warn('unreadable', [path], 'SKILL.md links to a file with another name');
+        return;
+      }
       if (!(await stat(file)).isFile())
         throw Object.assign(new Error(), { code: 'ENOENT' });
       text = await readFile(file, 'utf8');

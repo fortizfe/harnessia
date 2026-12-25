@@ -49,14 +49,14 @@ installation.
 
 Problems never stop the scan. They are listed under `warnings`:
 
-| Kind | What it means |
-| --- | --- |
-| `broken-link` | A link points to something that no longer exists. |
-| `circular-link` | A link ends up pointing to itself. |
-| `missing-skill-file` | A folder in your skills has no `SKILL.md`. |
-| `invalid-yaml` | The frontmatter of a `SKILL.md` cannot be read. The skill is listed under its folder name. |
-| `unreadable` | Harnessia is not allowed to read it. |
-| `duplicate-name` | Two different skills share a name. |
+| Kind                 | What it means                                                                              |
+| -------------------- | ------------------------------------------------------------------------------------------ |
+| `broken-link`        | A link points to something that no longer exists.                                          |
+| `circular-link`      | A link ends up pointing to itself.                                                         |
+| `missing-skill-file` | A folder in your skills has no `SKILL.md`.                                                 |
+| `invalid-yaml`       | The frontmatter of a `SKILL.md` cannot be read. The skill is listed under its folder name. |
+| `unreadable`         | Harnessia is not allowed to read it, or `SKILL.md` links to a file with another name.      |
+| `duplicate-name`     | Two different skills share a name.                                                         |
 
 ## What Harnessia never does
 
