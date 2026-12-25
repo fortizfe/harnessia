@@ -1,4 +1,5 @@
 import type { Skill } from '@harnessia/core';
+import { SkillSource } from './SkillSource';
 
 export function SkillCard({ skill }: { skill: Skill }) {
   const scopes = [...new Set(skill.installations.map((i) => i.scope))];
@@ -16,6 +17,7 @@ export function SkillCard({ skill }: { skill: Skill }) {
         ))}
         <span>{count === 1 ? '1 installation' : `${count} installations`}</span>
       </p>
+      <SkillSource skill={skill} />
     </li>
   );
 }
