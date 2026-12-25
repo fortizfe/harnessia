@@ -1,7 +1,11 @@
 import type { ScanReport } from '@harnessia/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-const UNREACHABLE = 'Could not reach Harnessia. Is it still running in your terminal?';
+const UNREACHABLE =
+  'Could not reach Harnessia. Is it still running in your terminal? ' +
+  'If you restarted it, open the new address.';
+const NO_KEY =
+  'This address has no valid access key. Open the address printed in your terminal.';
 const FAILED = 'The scan failed. See your terminal for details.';
 
 export function useScan() {
@@ -15,11 +19,13 @@ export function useScan() {
     busy.current = true;
     setLoading(true);
     try {
-      const response = await fetch('/api/scan');
+      const response = await fetch('/api/scan', {
+        headers: { 'X-Harnessia-Token': window.location.hash.slice(1) },
+      });
       if (response.ok) {
         setReport((await response.json()) as ScanReport);
         setError(undefined);
-      } else setError(FAILED);
+      } else setError(response.status === 401 ? NO_KEY : FAILED);
     } catch {
       setError(UNREACHABLE);
     } finally {

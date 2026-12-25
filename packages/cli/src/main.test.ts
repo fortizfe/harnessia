@@ -51,16 +51,20 @@ describe('harnessia', () => {
         let output = '';
         child.stdout.on('data', (chunk) => {
           output += chunk;
-          const found = /http:\/\/127\.0\.0\.1:\d+/.exec(output);
+          const found = /http:\/\/127\.0\.0\.1:\d+\/#[\w-]+/.exec(output);
           if (found) resolve(found[0]);
         });
         child.on('close', () => reject(new Error(`Stopped: ${output}`)));
       });
 
       expect(await (await fetch(url)).text()).toContain('<title>Harnessia</title>');
-      expect(await (await fetch(`${url}/api/scan`)).json()).toMatchObject({
-        skills: [{ name: 'one' }],
-      });
+      const { origin, hash } = new URL(url);
+      const headers = { 'X-Harnessia-Token': hash.slice(1) };
+      expect(await (await fetch(`${origin}/api/scan`, { headers })).json()).toMatchObject(
+        {
+          skills: [{ name: 'one' }],
+        },
+      );
     } finally {
       child.kill();
     }

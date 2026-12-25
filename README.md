@@ -20,8 +20,9 @@ npm run build
 node packages/cli/dist/main.js
 ```
 
-Harnessia prints an address such as `http://127.0.0.1:51234` and opens it in your
-browser. If the browser does not open, copy the address into it. Press Ctrl+C in the
+Harnessia prints an address such as `http://127.0.0.1:51234/#Xk3…` and opens it in your
+browser. If the browser does not open, copy the whole address into it: the part after
+`#` is the access key for this session. Press Ctrl+C in the
 terminal to stop.
 
 In the panel you can search by name or summary and see the warnings. Press **Refresh**,
@@ -74,7 +75,8 @@ Problems never stop the scan. They are listed under `warnings`:
 - It never writes to your skills, repositories or agent settings.
 - It never runs anything found in a skill.
 - It never uses the network beyond your own machine, and sends no telemetry. The panel
-  only listens on `127.0.0.1` and refuses requests from other sites.
+  only listens on `127.0.0.1`, refuses requests from other sites and needs the access key
+  to show your skills.
 
 ## License
 

@@ -1,3 +1,4 @@
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -37,6 +38,10 @@ export async function startServer(options: {
   assetsDir: string;
 }): Promise<PanelServer> {
   const assets = await loadAssets(options.assetsDir);
+  // Only who has the address we print may read the scan, not other users of the machine.
+  // shortcut: while the browser starts, the address is visible in the process list; hand
+  // it over through a private file if shared machines ever matter that much.
+  const token = randomBytes(32).toString('base64url');
   let running: Promise<ScanReport> | undefined;
 
   function report(): Promise<ScanReport> {
@@ -60,6 +65,7 @@ export async function startServer(options: {
     if (request.method !== 'GET') return json(405, { error: 'Method not allowed' });
 
     if (request.url === '/api/scan') {
+      if (!hasToken(request, token)) return json(401, { error: 'Missing session key' });
       try {
         return json(200, await report());
       } catch (error) {
@@ -81,7 +87,8 @@ export async function startServer(options: {
   const { address, port } = server.address() as AddressInfo;
 
   return {
-    url: `http://127.0.0.1:${port}`,
+    // In the fragment, the key is never sent in a request line or a referrer.
+    url: `http://127.0.0.1:${port}/#${token}`,
     address,
     close: () =>
       new Promise((resolve) => {
@@ -97,6 +104,11 @@ function isLocal({ headers, socket }: IncomingMessage): boolean {
   const port = socket.localPort;
   if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) return false;
   return origin === undefined || origin === `http://${host}`;
+}
+
+function hasToken({ headers }: IncomingMessage, token: string): boolean {
+  const sent = Buffer.from(String(headers['x-harnessia-token'] ?? ''));
+  return sent.length === token.length && timingSafeEqual(sent, Buffer.from(token));
 }
 
 async function loadAssets(dir: string): Promise<Map<string, Asset>> {

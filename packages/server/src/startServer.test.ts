@@ -33,9 +33,11 @@ interface Reply {
 
 /** `fetch` forbids setting `Host`, so requests go through `node:http`. */
 function get(path: string, headers: OutgoingHttpHeaders = {}, method = 'GET') {
-  const { port } = new URL(server.url);
+  const { port, hash } = new URL(server.url);
+  // Sends the session key unless a test says otherwise.
+  const sent = { 'x-harnessia-token': hash.slice(1), ...headers };
   return new Promise<Reply>((resolve, reject) => {
-    request({ host: '127.0.0.1', port, path, method, headers }, (response) => {
+    request({ host: '127.0.0.1', port, path, method, headers: sent }, (response) => {
       let body = '';
       response.on('data', (chunk) => {
         body += chunk;
@@ -55,7 +57,7 @@ describe('startServer', () => {
   it('listens on the loopback address only', async () => {
     await start();
 
-    expect(server.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+    expect(server.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/#[\w-]{43}$/);
     expect(server.address).toBe('127.0.0.1');
   });
 
@@ -116,6 +118,27 @@ describe('startServer', () => {
     for (const path of ['/nope', '/assets', '/../package.json', '/%2e%2e/secret']) {
       expect((await get(path)).status, path).toBe(404);
     }
+  });
+
+  it('gives the scan only to who has the session key', async () => {
+    const scan = vi.fn(async () => result);
+    await start(scan);
+    const key = new URL(server.url).hash.slice(1);
+
+    for (const wrong of ['', 'nope', 'x'.repeat(key.length), `${key}x`]) {
+      const reply = await get('/api/scan', { 'x-harnessia-token': wrong });
+      expect(reply.status, wrong).toBe(401);
+    }
+    expect(scan).not.toHaveBeenCalled();
+    // The panel files hold no data, and the page needs them to read the key.
+    expect((await get('/', { 'x-harnessia-token': '' })).status).toBe(200);
+  });
+
+  it('uses a different key on every start', async () => {
+    const first = new URL((await start()).url).hash;
+    await server.close();
+
+    expect(new URL((await start()).url).hash).not.toBe(first);
   });
 
   it('only answers GET', async () => {

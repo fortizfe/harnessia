@@ -25,7 +25,7 @@ async function startPanel(): Promise<{ child: ChildProcess; url: string }> {
   });
   const found = await new Promise<string>((done, fail) => {
     child.stdout?.on('data', (chunk) => {
-      const match = /http:\/\/127\.0\.0\.1:\d+/.exec(String(chunk));
+      const match = /http:\/\/127\.0\.0\.1:\d+\/#[\w-]+/.exec(String(chunk));
       if (match) done(match[0]);
     });
     child.on('close', () => fail(new Error('The panel did not start')));
@@ -62,7 +62,14 @@ test('lists, searches and warns, talking only to the local server', async ({ pag
   await page.getByRole('searchbox').fill('git history');
   await expect(page.getByRole('status')).toHaveText('1 skill');
 
-  expect([...origins]).toEqual([url]);
+  expect([...origins]).toEqual([new URL(url).origin]);
+});
+
+test('shows nothing without the session key', async ({ page }) => {
+  await page.goto(new URL(url).origin);
+
+  await expect(page.getByRole('alert')).toContainText('Open the address printed');
+  await expect(page.getByRole('heading', { name: 'review' })).toBeHidden();
 });
 
 test('rescans on Refresh', async ({ page }) => {

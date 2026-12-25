@@ -38,10 +38,11 @@ jobs:
           npx --yes --package="$package" harnessia --json
           npx --yes --package="$package" harnessia > panel.log 2>&1 &
           for _ in $(seq 60); do
-            url=$(grep -oE 'http://127\.0\.0\.1:[0-9]+' panel.log || true)
+            url=$(grep -oE 'http://127\.0\.0\.1:[0-9]+/#[A-Za-z0-9_-]+' panel.log || true)
             [ -n "$url" ] && break
             sleep 1
           done
-          curl -fsS "$url/" | grep -q '<title>Harnessia</title>'
-          curl -fsS "$url/api/scan"
+          base=${url%/#*}
+          curl -fsS "$base/" | grep -q '<title>Harnessia</title>'
+          curl -fsS -H "X-Harnessia-Token: ${url#*#}" "$base/api/scan"
           kill %1 || true

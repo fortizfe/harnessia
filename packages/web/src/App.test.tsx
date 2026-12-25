@@ -52,6 +52,8 @@ afterEach(() => {
 
 const names = () =>
   screen.queryAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+window.location.hash = 'session-key';
+
 const loaded = () => screen.findByRole('heading', { name: 'alpha' });
 const refreshButton = () => screen.getByRole('button', { name: 'Refresh' });
 const searchBox = () => screen.getByRole('searchbox', { name: 'Search skills' });
@@ -69,7 +71,9 @@ describe('App', () => {
     render(<App />);
     await loaded();
 
-    expect(fetch).toHaveBeenCalledWith('/api/scan');
+    expect(fetch).toHaveBeenCalledWith('/api/scan', {
+      headers: { 'X-Harnessia-Token': 'session-key' },
+    });
     const [first, second] = within(
       screen.getByRole('list', { name: 'Skills' }),
     ).getAllByRole('listitem');
@@ -191,9 +195,19 @@ describe('App', () => {
     expect((await screen.findByRole('alert')).textContent).toContain(
       'Is it still running',
     );
+    expect(screen.getByRole('alert').textContent).toContain('open the new address');
     expect(names()).toEqual(['alpha', 'beta']);
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     await vi.waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
+  it('says what to do with an address without the session key', async () => {
+    serve(async () => new Response('{}', { status: 401 }));
+    render(<App />);
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Open the address printed in your terminal',
+    );
   });
 
   it('explains a failed first scan', async () => {
