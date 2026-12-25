@@ -12,7 +12,7 @@
     "lint": "biome check",
     "format": "biome check --write",
     "typecheck": "tsc",
-    "build": "npm run build -w harnessia",
+    "build": "npm run build -w harnessia -w @harnessia/web",
     "test": "npm run build && vitest run"
   },
   "devDependencies": {
