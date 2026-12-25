@@ -1,5 +1,5 @@
-import { type ChildProcess, spawn } from 'node:child_process';
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { mkdir, mkdtemp, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
@@ -15,13 +15,39 @@ async function addSkill(name: string, description: string) {
   await writeFile(join(dir, 'SKILL.md'), `---\ndescription: ${description}\n---\n`);
 }
 
+/** One skill in a repository, one declared and the rest of unknown origin. */
+async function addOrigins() {
+  const repo = join(configDir, 'repo');
+  await mkdir(repo);
+  await rename(join(configDir, 'skills', 'review'), join(repo, 'review'));
+  await symlink(join(repo, 'review'), join(configDir, 'skills', 'review'), 'junction');
+  const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args]);
+  git('init', '-q');
+  git('remote', 'add', 'origin', 'https://user:secret@github.com/you/skills.git');
+  git('add', '--all');
+  git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'one');
+
+  const skills = { 'release-notes': { source: 'they/skills' } };
+  await writeFile(join(configDir, '.skill-lock.json'), JSON.stringify({ skills }));
+}
+
+/** A PATH with nothing but git, so that the command cannot open a real browser. */
+async function gitOnlyPath(): Promise<string> {
+  // Windows opens the browser without PATH, and git does not work from another folder.
+  if (process.platform === 'win32') return process.env.PATH ?? '';
+  const bin = join(configDir, 'bin');
+  await mkdir(bin, { recursive: true });
+  const git = execFileSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' });
+  await symlink(git.trim(), join(bin, 'git')).catch(() => {});
+  return bin;
+}
+
 async function startPanel(): Promise<{ child: ChildProcess; url: string }> {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([key]) => key.toUpperCase() !== 'PATH'),
   );
-  // An empty PATH stops the command from opening a real browser.
   const child = spawn(process.execPath, [resolve('packages/cli/dist/main.js')], {
-    env: { ...env, PATH: '', CLAUDE_CONFIG_DIR: configDir },
+    env: { ...env, PATH: await gitOnlyPath(), CLAUDE_CONFIG_DIR: configDir },
   });
   const found = await new Promise<string>((done, fail) => {
     child.stdout?.on('data', (chunk) => {
@@ -38,6 +64,7 @@ test.beforeAll(async () => {
   await addSkill('release-notes', 'Write release notes from the git history');
   await addSkill('review', `Review a change. ${'A long description. '.repeat(30)}`);
   await addSkill(`unbroken-${'x'.repeat(80)}`, 'A very long name');
+  await addOrigins();
   await symlink(
     join(configDir, 'nowhere'),
     join(configDir, 'skills', 'gone'),
@@ -65,6 +92,22 @@ test('lists, searches and warns, talking only to the local server', async ({ pag
   expect([...origins]).toEqual([new URL(url).origin]);
 });
 
+test('shows where each skill comes from, without credentials', async ({ page }) => {
+  await page.goto(url);
+  const card = (name: string) => page.getByRole('listitem').filter({ hasText: name });
+
+  await expect(card('Review a change')).toContainText('Repositoryyou/skills');
+  await expect(card('Review a change')).toContainText('last commit');
+  await expect(card('they/skills')).toContainText('Declared in .skill-lock.json');
+  await expect(card('unbroken-')).toContainText('Unknown origin');
+
+  await card('Review a change').getByText('Location').click();
+  await expect(card('Review a change')).toContainText(
+    'https://github.com/you/skills.git',
+  );
+  await expect(page.locator('body')).not.toContainText('secret');
+});
+
 test('shows nothing without the session key', async ({ page }) => {
   await page.goto(new URL(url).origin);
 
@@ -89,6 +132,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.goto(url);
     await expect(page.getByRole('heading', { name: 'review' })).toBeVisible();
 
+    for (const summary of await page.locator('.card summary').all())
+      await summary.click();
     const { violations } = await new AxeBuilder({ page }).analyze();
 
     expect(violations).toEqual([]);
@@ -101,6 +146,8 @@ for (const width of [360, 1280]) {
     await page.goto(url);
     await expect(page.getByRole('heading', { name: 'review' })).toBeVisible();
 
+    for (const summary of await page.locator('.card summary').all())
+      await summary.click();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
     );
@@ -121,7 +168,7 @@ test('works with the keyboard, showing the focus', async ({ page }) => {
   for (const control of [
     page.getByRole('button', { name: 'Refresh' }),
     page.getByRole('searchbox'),
-    page.locator('summary'),
+    page.locator('.warnings summary'),
   ]) {
     await page.keyboard.press('Tab');
     await expect(control).toBeFocused();

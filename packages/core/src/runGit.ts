@@ -1,0 +1,76 @@
+import { execFile } from 'node:child_process';
+import { dirname } from 'node:path';
+import { promisify } from 'node:util';
+
+const run = promisify(execFile);
+
+export interface GitOptions {
+  /** Root of the repository to read. */
+  repository?: string;
+  /** Extra settings, which win over those of the repository. */
+  config?: [name: string, value: string][];
+  timeout?: number;
+}
+
+/**
+ * The only way to run git: it must not run commands chosen by a repository, use the
+ * network, ask for credentials or write anything.
+ */
+export async function runGit(args: string[], options: GitOptions = {}): Promise<string> {
+  const { repository, config = [], timeout = 10_000 } = options;
+  const inherited = Object.entries(process.env).filter(([name]) => !/^GIT_/i.test(name));
+  const settings = [
+    ['core.fsmonitor', 'false'],
+    ['core.hooksPath', '/dev/null'],
+    ...config,
+  ].flatMap(([name, value], i) => [
+    [`GIT_CONFIG_KEY_${i}`, name],
+    [`GIT_CONFIG_VALUE_${i}`, value],
+  ]);
+
+  const { stdout } = await run(
+    'git',
+    [
+      '--no-pager',
+      '--literal-pathspecs',
+      ...(repository === undefined ? [] : ['-C', repository]),
+      ...args,
+    ],
+    {
+      // Windows looks for programs in the working folder first, so never use the repository.
+      cwd: dirname(process.execPath),
+      env: {
+        ...Object.fromEntries(inherited),
+        ...Object.fromEntries(settings),
+        GIT_CONFIG_COUNT: String(settings.length / 2),
+        GIT_ALLOW_PROTOCOL: 'none',
+        GIT_NO_LAZY_FETCH: '1',
+        GIT_OPTIONAL_LOCKS: '0',
+        GIT_TERMINAL_PROMPT: '0',
+        // Without it, a broken repository would be answered by the one that contains it.
+        ...(repository === undefined
+          ? {}
+          : { GIT_CEILING_DIRECTORIES: dirname(repository) }),
+      },
+      timeout,
+      killSignal: 'SIGKILL',
+      maxBuffer: 64 * 1024 * 1024,
+      windowsHide: true,
+    },
+  );
+  return stdout;
+}
+
+/** Why git cannot be used on this machine, if that is the case. */
+export async function findGitProblem(): Promise<string | undefined> {
+  try {
+    const [, major, minor] = /(\d+)\.(\d+)/.exec(await runGit(['--version'])) ?? [];
+    // Older versions ignore GIT_CONFIG_COUNT, which keeps repositories from running commands.
+    const isRecent = Number(major) > 2 || (Number(major) === 2 && Number(minor) >= 31);
+    return isRecent ? undefined : 'Git is older than 2.31.';
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOENT'
+      ? 'Git is not installed.'
+      : 'Git does not work on this computer.';
+  }
+}
