@@ -91,6 +91,7 @@ it('counts one skill for each name, and the personal one first', () => {
     [
       loaded('mine', 10),
       loaded('mine', 10, { scope: 'project' }),
+      loaded('mine', 10, { scope: 'project', folder: 'web' }),
       loaded('ours', 500, { scope: 'project' }),
       loaded('nested', 30, { scope: 'project', folder: 'web' }),
       loaded('plugged', 40, { scope: 'plugin', plugin: 'p@m' }),

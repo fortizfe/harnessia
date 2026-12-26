@@ -24,11 +24,13 @@ export function measureCosts(
     (a, b) => FIRST.indexOf(a.scope) - FIRST.indexOf(b.scope),
   );
   const found = new Map<string, Omit<SkillCost, 'isCostly'> & { agent: string }>();
+  const seen = new Set<string>();
   for (const { skill: id, agent, tokens, plugin, folder } of ranked) {
     const skill = skills.get(id);
     const key = [agent, plugin, folder, skill?.name].join('\n');
-    // One that is off takes nothing.
-    if (!skill || !tokens || found.has(key)) continue;
+    // One that is off takes nothing, and one that is linked twice counts once.
+    if (!skill || !tokens || found.has(key) || seen.has(id)) continue;
+    seen.add(id);
     found.set(key, { id, name: skill.name, tokens, usage: skill.usage, agent });
   }
 
