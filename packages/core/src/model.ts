@@ -41,6 +41,13 @@ export interface RepositoryState {
   modified: boolean;
 }
 
+/** What asking the remote of a repository says. */
+export interface RemoteCheck {
+  status: 'up-to-date' | 'updates' | 'unreachable' | 'not-comparable';
+  reason?: string;
+  checkedAt: string;
+}
+
 export interface Skill {
   /** Names the skill in the API, so that no request carries a path. */
   id: string;

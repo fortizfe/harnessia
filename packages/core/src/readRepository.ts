@@ -2,7 +2,7 @@ import { access, readdir, readFile } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { Origin, RepositoryState, Version } from './model';
 import { publicUrl, repositoryName } from './publicUrl';
-import { type GitOptions, runGit } from './runGit';
+import { type GitOptions, runGit, unlessAbsent } from './runGit';
 
 type RepositoryOrigin = Extract<Origin, { kind: 'repository' }>;
 
@@ -160,14 +160,4 @@ async function readShallowCommits(root: string, git: GitOptions): Promise<Set<st
   const path = (await runGit(['rev-parse', '--git-path', 'shallow'], git)).trimEnd();
   const text = await readFile(resolve(root, path), 'utf8').catch(() => '');
   return new Set(text.split('\n').filter(Boolean));
-}
-
-/** Git exits with 1 when what it was asked for does not exist. */
-async function unlessAbsent(output: Promise<string>): Promise<string | undefined> {
-  try {
-    return await output;
-  } catch (error) {
-    if ((error as { code?: unknown }).code === 1) return undefined;
-    throw error;
-  }
 }
