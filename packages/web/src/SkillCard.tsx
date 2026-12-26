@@ -1,4 +1,7 @@
-import type { Installation, Skill } from '@harnessia/core';
+import type { Skill } from '@harnessia/core';
+import { sessionKey } from './api';
+import { describeScope } from './describeScope';
+import { SkillPaths } from './SkillPaths';
 import { SkillSource } from './SkillSource';
 
 export function SkillCard({ skill }: { skill: Skill }) {
@@ -7,7 +10,11 @@ export function SkillCard({ skill }: { skill: Skill }) {
 
   return (
     <li className="card">
-      <h2>{skill.name}</h2>
+      <h2>
+        <a id={`skill-${skill.id}`} href={`#${sessionKey()}/${skill.id}`}>
+          {skill.name}
+        </a>
+      </h2>
       <p className="summary">{skill.summary || 'No description'}</p>
       <p className="meta">
         {scopes.map((scope) => (
@@ -18,12 +25,12 @@ export function SkillCard({ skill }: { skill: Skill }) {
         <span>{count === 1 ? '1 installation' : `${count} installations`}</span>
       </p>
       <SkillSource skill={skill} />
+      <details>
+        <summary>
+          Location<span className="visually-hidden"> of {skill.name}</span>
+        </summary>
+        <SkillPaths skill={skill} />
+      </details>
     </li>
   );
-}
-
-function describeScope({ scope, plugin, project }: Installation): string {
-  const place =
-    project?.split(/[\\/]/).at(-1) ?? (scope === 'plugin' ? 'user' : undefined);
-  return [scope, plugin?.name, place].filter(Boolean).join(' · ');
 }

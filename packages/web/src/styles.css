@@ -253,6 +253,22 @@ summary {
   cursor: pointer;
 }
 
+a {
+  color: var(--accent);
+}
+
+.card h2 a,
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+.card h2 a {
+  color: inherit;
+}
+
 .warnings summary {
   color: var(--warning);
 }
@@ -293,6 +309,56 @@ dd {
 
 .paths dd + dt {
   margin-top: 0.5rem;
+}
+
+.detail {
+  max-width: 48rem;
+}
+
+.detail > h2 {
+  margin: 0.5rem 0 0;
+  font-size: 1.75rem;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.detail > .paths {
+  margin-top: 0.5rem;
+}
+
+.detail pre,
+.detail .scroll {
+  overflow-x: auto;
+}
+
+.detail pre {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  font-size: 0.875rem;
+}
+
+.detail .metadata {
+  white-space: pre-wrap;
+}
+
+/* In a table, a word is not broken: the table scrolls instead. */
+.detail table {
+  border-collapse: collapse;
+  overflow-wrap: normal;
+}
+
+.detail th,
+.detail td {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.detail .problem {
+  color: var(--warning);
 }
 
 .warnings code {
