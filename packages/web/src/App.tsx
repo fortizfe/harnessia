@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
+import { FolderEditor } from './FolderEditor';
+import { HomeSkeleton } from './HomeSkeleton';
 import { RepositoryList } from './RepositoryList';
 import { Skeleton } from './Skeleton';
 import { SkillDetail } from './SkillDetail';
@@ -6,18 +8,23 @@ import { SkillList } from './SkillList';
 import { useScan } from './useScan';
 import { useView } from './useView';
 import { ViewNav } from './ViewNav';
+import { WarningList } from './WarningList';
+
+/** Opening or closing a repository does not leave the list: both share a position. */
+const placeOf = (view: string) => (view.startsWith('repo/') ? '' : view);
 
 export function App() {
   const { report, loading, error, refresh, changeFolder } = useScan();
   const positions = useRef(new Map<string, number>());
-  const view = useView((from) => positions.current.set(from, window.scrollY));
-  const id = view === 'repositories' ? '' : view;
-  /** The list on screen, or the one the open skill was chosen from. */
+  const view = useView((from) => positions.current.set(placeOf(from), window.scrollY));
+  const place = placeOf(view);
+  const id = place === 'skills' ? '' : place;
+  /** The view on screen, or the one the open skill was chosen from. */
   const list = useRef('');
   if (!id) list.current = view;
   const shown = useRef(view);
-  /** The open skill and the list it was opened from. */
-  const opened = useRef({ id, from: '' });
+  /** The open skill and the view it was opened from, unless it was opened directly. */
+  const opened = useRef<{ id: string; from?: string }>({ id });
 
   // Back on a list: where it was, on the skill that was open.
   useLayoutEffect(() => {
@@ -28,14 +35,20 @@ export function App() {
       opened.current = { id, from: left };
       return;
     }
-    window.scrollTo(0, positions.current.get(view) ?? 0);
+    if (placeOf(left) === placeOf(view)) return;
+    window.scrollTo(0, positions.current.get(placeOf(view)) ?? 0);
     const { id: skill, from } = opened.current;
-    opened.current = { id: '', from: '' };
+    opened.current = { id: '' };
     // Going to another view keeps the focus on what was used to get there.
-    if (!skill || from !== view) return;
-    const prefix = view ? 'repo-skill' : 'skill';
-    const link = document.getElementById(`${prefix}-${skill}`);
-    (link ?? document.getElementById('search'))?.focus({ preventScroll: true });
+    if (!skill || (from !== undefined && from !== view)) return;
+    if (view === 'skills') {
+      const link = document.getElementById(`skill-${skill}`);
+      (link ?? document.getElementById('search'))?.focus({ preventScroll: true });
+      return;
+    }
+    // It may be further down, in a repository that scrolls on its own.
+    const link = document.getElementById(`repo-skill-${skill}`);
+    (link ?? document.getElementById('repository-name'))?.focus();
   }, [view, id]);
 
   return (
@@ -65,7 +78,7 @@ export function App() {
             </button>
           </div>
         )}
-        {!report && loading && <Skeleton />}
+        {!report && loading && (place === '' ? <HomeSkeleton /> : <Skeleton />)}
         {report && id && (
           <SkillDetail
             key={id}
@@ -78,11 +91,18 @@ export function App() {
         {report && (
           // Hidden, not removed: they keep what was typed, chosen and unfolded.
           <>
-            <div hidden={view !== ''}>
-              <SkillList report={report} onFolderChange={changeFolder} />
+            <div className="notes" hidden={Boolean(id)}>
+              <FolderEditor folders={report.folders} onChange={changeFolder} />
+              <WarningList warnings={report.warnings} />
             </div>
-            <div hidden={view !== 'repositories'}>
-              <RepositoryList report={report} />
+            <div hidden={place !== ''}>
+              <RepositoryList
+                report={report}
+                open={/^repo\/(.+)/.exec(list.current)?.[1]}
+              />
+            </div>
+            <div hidden={view !== 'skills'}>
+              <SkillList report={report} />
             </div>
           </>
         )}

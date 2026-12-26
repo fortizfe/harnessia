@@ -1,10 +1,7 @@
 import type { Origin, ScanReport, Scope } from '@harnessia/core';
 import { useRef, useState } from 'react';
 import { FilterSelect } from './FilterSelect';
-import { FolderEditor } from './FolderEditor';
 import { SkillCard } from './SkillCard';
-import type { useScan } from './useScan';
-import { WarningList } from './WarningList';
 
 const SCOPES: Record<Scope, string> = {
   personal: 'Personal',
@@ -18,12 +15,7 @@ const ORIGINS: Record<Origin['kind'], string> = {
   unknown: 'Unknown',
 };
 
-interface Props {
-  report: ScanReport;
-  onFolderChange: ReturnType<typeof useScan>['changeFolder'];
-}
-
-export function SkillList({ report, onFolderChange }: Props) {
+export function SkillList({ report }: { report: ScanReport }) {
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState('');
   const [origin, setOrigin] = useState('');
@@ -71,8 +63,6 @@ export function SkillList({ report, onFolderChange }: Props) {
           </button>
         )}
       </div>
-      <FolderEditor folders={report.folders} onChange={onFolderChange} />
-      <WarningList warnings={report.warnings} />
       <p className="count" role="status" aria-label="Results">
         {skills.length === 1 ? '1 skill' : `${skills.length} skills`}
       </p>

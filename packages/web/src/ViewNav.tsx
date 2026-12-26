@@ -1,16 +1,17 @@
 import { sessionKey } from './api';
 
 export function ViewNav({ view }: { view: string }) {
+  const isHome = view === '' || view.startsWith('repo/');
   return (
     <nav aria-label="Views">
-      <a href={`#${sessionKey()}`} aria-current={view === '' ? 'page' : undefined}>
-        Skills
+      <a href={`#${sessionKey()}`} aria-current={isHome ? 'page' : undefined}>
+        Repositories
       </a>
       <a
-        href={`#${sessionKey()}/repositories`}
-        aria-current={view === 'repositories' ? 'page' : undefined}
+        href={`#${sessionKey()}/skills`}
+        aria-current={view === 'skills' ? 'page' : undefined}
       >
-        Repositories
+        Skills
       </a>
     </nav>
   );

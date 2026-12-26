@@ -4,7 +4,7 @@ export function WarningList({ warnings }: { warnings: Warning[] }) {
   if (warnings.length === 0) return null;
 
   return (
-    <details className="warnings" open>
+    <details className="warnings">
       <summary>Warnings ({warnings.length})</summary>
       <ul>
         {warnings.map((warning) => (

@@ -11,7 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 let home: string;
 let configDir: string;
@@ -154,9 +154,10 @@ test.afterAll(async () => {
 test('lists, searches and warns, talking only to the local server', async ({ page }) => {
   const origins = new Set<string>();
   page.on('request', (request) => origins.add(new URL(request.url()).origin));
-  await page.goto(url);
+  await page.goto(`${url}/skills`);
 
   await expect(page.getByRole('heading', { name: 'release-notes' })).toBeVisible();
+  await page.getByText('Warnings (1)').click();
   await expect(page.getByText('The link target does not exist')).toBeVisible();
 
   await page.getByRole('searchbox').fill('git history');
@@ -166,7 +167,7 @@ test('lists, searches and warns, talking only to the local server', async ({ pag
 });
 
 test('shows where each skill comes from, without credentials', async ({ page }) => {
-  await page.goto(url);
+  await page.goto(`${url}/skills`);
   const card = (name: string) => page.getByRole('listitem').filter({ hasText: name });
 
   await expect(card('Review a change')).toContainText('Repositoryyou/skills');
@@ -182,7 +183,7 @@ test('shows where each skill comes from, without credentials', async ({ page }) 
 });
 
 test('filters by scope and changes the search folders', async ({ page }) => {
-  await page.goto(url);
+  await page.goto(`${url}/skills`);
   const results = page.getByRole('status', { name: 'Results' });
   await expect(results).toHaveText('3 skills');
 
@@ -214,7 +215,7 @@ test('shows nothing without the session key', async ({ page }) => {
 });
 
 test('rescans on Refresh', async ({ page }) => {
-  await page.goto(url);
+  await page.goto(`${url}/skills`);
   await expect(page.getByRole('status', { name: 'Results' })).toHaveText('3 skills');
 
   await addSkill('added-later', 'New');
@@ -227,11 +228,11 @@ test('rescans on Refresh', async ({ page }) => {
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`has no accessibility violations in ${colorScheme} mode`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
-    await page.goto(url);
+    await page.goto(`${url}/skills`);
     await expect(page.getByRole('heading', { name: 'review' })).toBeVisible();
 
     for (const summary of await page
-      .locator('.card summary:visible, .folders summary')
+      .locator('.card summary:visible, .notes summary')
       .all())
       await summary.click();
     const { violations } = await new AxeBuilder({ page }).analyze();
@@ -243,11 +244,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
 for (const width of [360, 1280]) {
   test(`fits ${width}px with targets of at least 44px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto(url);
+    await page.goto(`${url}/skills`);
     await expect(page.getByRole('heading', { name: 'review' })).toBeVisible();
 
     for (const summary of await page
-      .locator('.card summary:visible, .folders summary')
+      .locator('.card summary:visible, .notes summary')
       .all())
       await summary.click();
     const overflow = await page.evaluate(
@@ -266,30 +267,28 @@ for (const width of [360, 1280]) {
 }
 
 test('works with the keyboard, showing the focus', async ({ page }) => {
-  await page.goto(url);
+  await page.goto(`${url}/skills`);
   await expect(page.getByRole('heading', { name: 'review' })).toBeVisible();
 
   for (const control of [
-    page.getByRole('link', { name: 'Skills', exact: true }),
     page.getByRole('link', { name: 'Repositories' }),
+    page.getByRole('link', { name: 'Skills', exact: true }),
     page.getByRole('button', { name: 'Refresh' }),
+    page.locator('.folders summary'),
+    page.locator('.warnings summary'),
     page.getByRole('searchbox'),
     page.getByRole('combobox', { name: 'Scope' }),
     page.getByRole('combobox', { name: 'Origin' }),
-    page.locator('.folders summary'),
-    page.locator('.warnings summary'),
   ]) {
     await page.keyboard.press('Tab');
     await expect(control).toBeFocused();
     await expect(control).toHaveCSS('outline-style', 'solid');
   }
-  await page.keyboard.press('Enter');
-  await expect(page.getByText('The link target does not exist')).toBeHidden();
 });
 
 test('does not move when reduced motion is asked for', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto(url);
+  await page.goto(`${url}/skills`);
 
   await page.getByRole('button', { name: 'Refresh' }).hover();
   await page.mouse.down();
@@ -302,7 +301,7 @@ test('does not move when reduced motion is asked for', async ({ page }) => {
 
 test('says so when the server stops', async ({ page }) => {
   const own = await startPanel();
-  await page.goto(own.url);
+  await page.goto(`${own.url}/skills`);
   await expect(page.getByRole('heading', { name: 'review' })).toBeVisible();
 
   await stop(own.child);
@@ -314,7 +313,7 @@ test('says so when the server stops', async ({ page }) => {
 
 test('opens a skill, keeps its address and goes back where it was', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 400 });
-  await page.goto(url);
+  await page.goto(`${url}/skills`);
   const link = page.getByRole('link', { name: 'review', exact: true });
   await link.scrollIntoViewIfNeeded();
   const position = await page.evaluate(() => window.scrollY);
@@ -352,7 +351,7 @@ test('runs and loads nothing from a hostile document', async ({ page }) => {
     dialogs += 1;
     void dialog.dismiss();
   });
-  await page.goto(url);
+  await page.goto(`${url}/skills`);
   await page.getByRole('link', { name: 'release-notes' }).click();
 
   const document = page.locator('.document');
@@ -372,7 +371,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     page,
   }) => {
     await page.emulateMedia({ colorScheme });
-    await page.goto(url);
+    await page.goto(`${url}/skills`);
     await page.getByRole('link', { name: 'release-notes' }).click();
     await expect(page.getByRole('table')).toBeVisible();
 
@@ -384,7 +383,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
 test('shows as written a document too deep to format', async ({ page }) => {
   await addSkill('too-deep', 'Nested', `${'>'.repeat(20000)} x`);
-  await page.goto(url);
+  await page.goto(`${url}/skills`);
   await page.getByRole('link', { name: 'too-deep' }).click();
 
   await expect(page.getByText('This document cannot be formatted')).toBeVisible();
@@ -395,7 +394,7 @@ test('shows as written a document too deep to format', async ({ page }) => {
 
 test('the detail only scrolls tables and code sideways at 360px', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.goto(url);
+  await page.goto(`${url}/skills`);
   await page.getByRole('link', { name: 'release-notes' }).click();
   await expect(page.getByRole('table')).toBeVisible();
 
@@ -409,29 +408,87 @@ test('the detail only scrolls tables and code sideways at 360px', async ({ page 
   expect(back?.height).toBeGreaterThanOrEqual(44);
 });
 
-test('lists the repositories and checks one only when asked', async ({ page }) => {
-  await page.goto(url);
-  await page.getByRole('link', { name: 'Repositories' }).click();
-  const card = (name: string) =>
-    page.getByRole('listitem').filter({ has: page.getByRole('heading', { name }) });
+const row = (page: Page, name: string) =>
+  page.getByRole('list', { name: 'Repositories' }).getByRole('link', { name });
 
-  await expect(card('you/skills')).toContainText('No uncommitted changes');
-  await expect(card('you/checked')).not.toContainText('checked at');
+test('opens on the repositories and checks one only when asked', async ({ page }) => {
+  await page.goto(url);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(
+    '2 repositories, nothing pending',
+  );
+  await row(page, 'you/checked').click();
+  const checked = page.getByRole('article', { name: 'you/checked' });
+  await expect(checked).toContainText('No uncommitted changes');
+  await expect(checked).not.toContainText('checked at');
 
   await page.getByRole('button', { name: 'Check you/checked' }).click();
-  await expect(card('you/checked')).toContainText('Up to date · checked at');
+  await expect(checked).toContainText('Up to date · checked at');
+  await expect(row(page, 'you/checked')).toContainText('Up to date');
   await expect(page.getByRole('status', { name: 'Checks' })).toHaveText(
     'you/checked: Up to date',
   );
 
-  await card('you/skills').locator('summary').click();
-  await expect(card('you/skills')).toContainText('not installed · spare');
-  const spare = card('you/skills').getByRole('link', { name: 'spare' });
+  await row(page, 'you/skills').click();
+  const skills = page.getByRole('article', { name: 'you/skills' });
+  await expect(skills).toContainText('not installed · spare');
+  const spare = skills.getByRole('link', { name: 'spare' });
   await spare.click();
   await expect(page.locator('.document')).toContainText('Not installed yet');
   await page.getByRole('link', { name: 'Back to repositories' }).click();
   await expect(spare).toBeFocused();
-  await expect(card('you/checked')).toContainText('Up to date');
+
+  await page.goBack();
+  await page.reload();
+  await expect(page.locator('.document')).toContainText('Not installed yet');
+});
+
+test('moves the rows when filtering, and can change its mind halfway', async ({
+  page,
+}) => {
+  await page.goto(url);
+  await row(page, 'you/skills').waitFor();
+  const { moving, left } = await page.evaluate(async () => {
+    const toggle = document.querySelector<HTMLButtonElement>('.toggle');
+    toggle?.click();
+    await new Promise(requestAnimationFrame);
+    toggle?.click();
+    const list = document.querySelector('.rows');
+    const animations = list?.getAnimations({ subtree: true }) ?? [];
+    await Promise.all(animations.map((animation) => animation.finished));
+    return {
+      moving: animations.length,
+      left: list?.getAnimations({ subtree: true }).length,
+    };
+  });
+
+  expect(moving).toBe(2);
+  expect(left).toBe(0);
+  await expect(row(page, 'you/skills')).toHaveCSS('opacity', '1');
+});
+
+test('the open repository never covers the header', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 260 });
+  await page.goto(url);
+  await row(page, 'you/skills').click();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+
+  await page.getByRole('button', { name: 'Refresh' }).click({ trial: true });
+  await page.getByRole('link', { name: 'Skills', exact: true }).click({ trial: true });
+});
+
+test('filters without moving anything when reduced motion is asked for', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(url);
+  await page.getByRole('button', { name: /Needs attention/ }).click();
+
+  await expect(page.getByText('No repositories match this filter')).toBeVisible();
+  const running = () => document.getAnimations().length;
+  expect(await page.evaluate(running)).toBe(0);
+  await page.getByRole('button', { name: /Needs attention/ }).click();
+  await expect(row(page, 'you/skills')).toBeVisible();
+  expect(await page.evaluate(running)).toBe(0);
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {
@@ -439,11 +496,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
     page,
   }) => {
     await page.emulateMedia({ colorScheme });
-    await page.goto(`${url}/repositories`);
+    await page.goto(url);
+    await row(page, 'you/checked').click();
     await page.getByRole('button', { name: 'Check you/checked' }).click();
     await expect(page.getByText(/checked at/)).toBeVisible();
-    for (const summary of await page.locator('.card summary:visible').all())
-      await summary.click();
+    await row(page, 'you/skills').click();
 
     const { violations } = await new AxeBuilder({ page }).analyze();
 
@@ -451,21 +508,40 @@ for (const colorScheme of ['light', 'dark'] as const) {
   });
 }
 
-test('repositories fit 360px with targets of at least 44px', async ({ page }) => {
+test('at 360px a repository covers the list and gives the focus back', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.goto(`${url}/repositories`);
-  await expect(page.getByRole('heading', { name: 'you/checked' })).toBeVisible();
-  for (const summary of await page.locator('.card summary:visible').all())
-    await summary.click();
+  await page.goto(url);
+  const link = row(page, 'you/skills');
+  const article = page.getByRole('article', { name: 'you/skills' });
+  await expect(link).toBeVisible();
+  await expect(article).toBeHidden();
+  await expectToFit(page);
 
+  await link.click();
+  await expect(page.getByRole('heading', { name: 'you/skills' })).toBeFocused();
+  await expect(link).toBeHidden();
+  await expectToFit(page);
+  // Nothing of what is covered can be reached.
+  await page.keyboard.press('Shift+Tab');
+  await expect(article.getByRole('link', { name: 'Repositories' })).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(link).toBeFocused();
+  await expect(article).toBeHidden();
+});
+
+/** No sideways scroll, and targets of at least 44px. */
+async function expectToFit(page: Page) {
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
-  const targets = 'button:visible, summary:visible, nav a, .card a:visible';
+  const targets = 'button:visible, summary:visible, nav a:visible, .explorer a:visible';
   for (const target of await page.locator(targets).all()) {
     const box = await target.boundingBox();
     expect(box?.height).toBeGreaterThanOrEqual(44);
     expect(box?.width).toBeGreaterThanOrEqual(44);
   }
-});
+}

@@ -59,7 +59,7 @@ afterEach(() => {
 
 const names = () =>
   screen.queryAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-window.location.hash = 'session-key';
+window.location.hash = 'session-key/skills';
 
 const loaded = () => screen.findByRole('heading', { name: 'alpha' });
 const refreshButton = () => screen.getByRole('button', { name: 'Refresh' });
@@ -140,7 +140,8 @@ describe('App', () => {
     render(<App />);
     await loaded();
 
-    expect(screen.getByText('Warnings (1)')).toBeDefined();
+    // Folded: the number says it all until someone wants to know more.
+    expect(screen.getByText('Warnings (1)').closest('details')?.open).toBe(false);
     expect(screen.getByText('/skills/gone')).toBeDefined();
     expect(screen.getByText('The link target does not exist')).toBeDefined();
   });

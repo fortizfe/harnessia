@@ -34,7 +34,7 @@ let skill: () => Promise<Response>;
 let scanned: ScanReport;
 
 beforeEach(() => {
-  window.location.hash = 'key';
+  window.location.hash = 'key/skills';
   scanned = report;
   skill = async () => reply(document_);
   vi.stubGlobal(
@@ -95,9 +95,10 @@ describe('skill detail', () => {
   });
 
   it('says so when there is no such skill, and lets you go back', async () => {
-    window.location.hash = 'key/nothing';
     skill = async () => reply({}, 404);
     render(<App />);
+    await link('alpha');
+    window.location.hash = 'key/nothing';
 
     await heading('This skill is no longer there.');
     await userEvent.click(screen.getByRole('link', { name: 'Back to skills' }));

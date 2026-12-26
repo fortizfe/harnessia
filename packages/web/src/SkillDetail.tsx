@@ -12,7 +12,7 @@ interface Props {
   id: string;
   /** Missing when the last scan no longer has it. */
   skill?: Skill;
-  /** The list it was opened from: `repositories`, or empty for the skills. */
+  /** The view it was opened from, as `useView` gives it. */
   back: string;
   scannedAt: string;
 }
@@ -39,7 +39,8 @@ export function SkillDetail({ id, skill, back, scannedAt }: Props) {
   return (
     <article className="detail">
       <a className="back" href={`#${sessionKey()}${back && `/${back}`}`}>
-        <span aria-hidden="true">‹ </span>Back to {back || 'skills'}
+        <span aria-hidden="true">‹ </span>Back to{' '}
+        {back === 'skills' ? 'skills' : 'repositories'}
       </a>
       <h2 ref={title} tabIndex={-1}>
         {found ? found.name : 'This skill is no longer there.'}
