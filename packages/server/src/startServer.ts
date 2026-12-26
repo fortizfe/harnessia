@@ -3,7 +3,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, relative, sep } from 'node:path';
-import type { ScanReport, ScanResult } from '@harnessia/core';
+import { readSkillDocument, type ScanReport, type ScanResult } from '@harnessia/core';
 import { readPath } from './readPath';
 
 export interface PanelServer {
@@ -49,12 +49,17 @@ export async function startServer(options: {
   // it over through a private file if shared machines ever matter that much.
   const token = randomBytes(32).toString('base64url');
   let running: Promise<ScanReport> | undefined;
+  let last: ScanReport | undefined;
 
   function report(): Promise<ScanReport> {
     if (running) return running;
     const current = options
       .scan()
-      .then((result) => ({ ...result, scannedAt: new Date().toISOString() }))
+      .then((result) => {
+        const done = { ...result, scannedAt: new Date().toISOString() };
+        if (running === current) last = done;
+        return done;
+      })
       .finally(() => {
         // After a change of folders, another scan may have taken its place.
         if (running === current) running = undefined;
@@ -87,6 +92,7 @@ export async function startServer(options: {
             : await options.folders.remove(path);
         if (refused) return json(422, { error: refused });
         running = undefined;
+        last = undefined;
         return json(200, {});
       } catch (error) {
         console.error(error);
@@ -105,6 +111,24 @@ export async function startServer(options: {
       } catch (error) {
         console.error(error);
         return json(500, { error: 'The scan failed. See the terminal for details.' });
+      }
+    }
+
+    // The id is only compared with those of the last scan: nothing sent reaches the disk.
+    if (request.url?.startsWith('/api/skills/')) {
+      if (!hasToken(request, token)) return json(401, { error: 'Missing session key' });
+      const id = request.url.slice('/api/skills/'.length);
+      try {
+        const { skills } = last ?? (await report());
+        const skill = skills.find((candidate) => candidate.id === id);
+        const document = skill && (await readSkillDocument(skill.realPath));
+        if (!document) return json(404, { error: 'Not found' });
+        return json(200, document);
+      } catch (error) {
+        console.error(error);
+        return json(500, {
+          error: 'The skill could not be read. See the terminal for details.',
+        });
       }
     }
 
