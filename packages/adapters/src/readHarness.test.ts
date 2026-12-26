@@ -210,9 +210,36 @@ describe('MCP servers and hooks', () => {
     ]);
   });
 
+  it('of a damaged manifest are a warning, and those of an event go together', async () => {
+    const stop = { Stop: [{ hooks: [hook] }] };
+    const file = '.claude-plugin/plugin.json';
+    const own = await addPlugin('tools', { [file]: { hooks: [stop, stop] } });
+    expect((await read()).hooks).toMatchObject([{ event: 'Stop', count: 2 }]);
+
+    await write(join(own, file), '{');
+    expect((await read()).warnings).toMatchObject([{ paths: [join(own, file)] }]);
+  });
+
+  it('are not read twice when the home folder is the repository', async () => {
+    await write(join(config, 'CLAUDE.md'));
+    await write(join(config, 'settings.json'), { hooks: { Stop: [{ hooks: [hook] }] } });
+
+    app = home;
+    expect(await read()).toMatchObject({
+      instructions: [join(config, 'CLAUDE.md')],
+      hooks: [{ count: 1 }],
+    });
+    expect((await read()).hooks).toHaveLength(1);
+  });
+
   it('of a plugin only count where it is on and installed', async () => {
     const files = { '.mcp.json': { db: {} } };
     await addPlugin('tools', files, join(home, 'code', 'other'));
+    expect((await read()).servers).toEqual([]);
+
+    // A folder inside may even be another repository.
+    await addPlugin('tools', files, join(app, 'inner'));
+    await mkdir(join(app, 'inner'));
     expect((await read()).servers).toEqual([]);
 
     await addPlugin('tools', files, app);

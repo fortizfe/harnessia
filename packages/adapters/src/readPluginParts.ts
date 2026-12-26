@@ -9,8 +9,8 @@ import { asFields } from './readJson';
 /** MCP servers and hooks of a plugin, in the order in which Claude Code loads them. */
 export async function readPluginParts(folder: string, plugin: string) {
   const manifest = join(folder, '.claude-plugin', 'plugin.json');
-  const { fields } = await readConfig(manifest);
-  const damaged: string[] = [];
+  const { fields, isDamaged } = await readConfig(manifest);
+  const damaged = isDamaged ? [manifest] : [];
 
   /** A list of the manifest may name files, and have the content itself. */
   async function read<Part>(
@@ -49,7 +49,12 @@ export async function readPluginParts(folder: string, plugin: string) {
   return {
     // The last one with a name replaces the others.
     servers: [...new Map(servers.map((server) => [server.name, server])).values()],
-    hooks,
+    hooks: [...Map.groupBy(hooks, ({ file, event }) => `${file}\n${event}`).values()].map(
+      (same) => ({
+        ...(same[0] as HookSet),
+        count: same.reduce((all, { count }) => all + count, 0),
+      }),
+    ),
     damaged,
   };
 }

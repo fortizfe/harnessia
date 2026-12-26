@@ -19,9 +19,12 @@ export async function readStates(
   // The first one that names a skill or plugin decides.
   const files = await Promise.all(
     [
-      join(own, 'settings.local.json'),
-      join(own, 'settings.json'),
-      join(config, 'settings.json'),
+      // Two of them are the same when the repository is the home folder.
+      ...new Set([
+        join(own, 'settings.local.json'),
+        join(own, 'settings.json'),
+        join(config, 'settings.json'),
+      ]),
     ].map(readSettings),
   );
 

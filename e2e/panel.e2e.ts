@@ -490,6 +490,8 @@ test('shows instructions, servers and hooks, but not their secrets', async ({ pa
     await page.getByText(name, { exact: true }).click();
   await page.setViewportSize({ width: 360, height: 800 });
   await expectToFit(page);
+  // Under 52rem the article is fixed, and axe takes the links below for skip links.
+  await page.setViewportSize({ width: 1280, height: 800 });
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     await page.waitForFunction(() => document.getAnimations().length === 0);

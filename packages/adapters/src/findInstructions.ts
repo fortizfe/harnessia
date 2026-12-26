@@ -6,7 +6,8 @@ export type InstructionPlace = string | string[] | { folder: string; ending: str
 
 export async function findInstructions(places: InstructionPlace[]): Promise<string[]> {
   const found = await Promise.all(places.map(findPlace));
-  return found.flat();
+  // The folder of the user may also be the one of the project.
+  return [...new Set(found.flat())];
 }
 
 async function findPlace(place: InstructionPlace): Promise<string[]> {

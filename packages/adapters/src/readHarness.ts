@@ -1,7 +1,7 @@
+import { realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AgentAdapter, HookSet, McpServer } from '@harnessia/core';
 import { findInstructions, type InstructionPlace } from './findInstructions';
-import { isInside } from './isInside';
 import { listServers } from './listServers';
 import { readConfig } from './readConfig';
 import { type PluginFolder, readInstalledPlugins } from './readInstalledPlugins';
@@ -30,7 +30,8 @@ export async function readHarness(
   const plugins = new Map<string, PluginFolder>();
   for (const plugin of [...installed.plugins, ...synced.plugins]) {
     const { name, path, scope, project } = plugin;
-    if (project && !(await isInside(project, repository))) continue;
+    if (project && (await realpath(project).catch(() => project)) !== repository)
+      continue;
     const { state } = states.stateOf('', {
       path,
       agent: '',
