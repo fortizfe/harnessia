@@ -1,7 +1,7 @@
 import type { PluginCopy, UpdateStep } from '@harnessia/core';
 
 /** They end up in a command, and in the terminal of who copies it. */
-const NAME = /^(\w[\w.-]*)@(\w[\w.-]*)$/;
+export const PLUGIN_NAME = /^(\w[\w.-]*)@(\w[\w.-]*)$/;
 const SCOPES = ['user', 'project', 'local', 'managed'];
 
 /** The commands that take every copy of a plugin to its last version, if they are known. */
@@ -9,7 +9,7 @@ export function planUpdate(
   plugin: string,
   copies: PluginCopy[],
 ): UpdateStep[] | undefined {
-  const market = NAME.exec(plugin)?.[2];
+  const market = PLUGIN_NAME.exec(plugin)?.[2];
   if (!market) return undefined;
   const steps: UpdateStep[] = [
     // Without it, the last version is the one of the last refresh.

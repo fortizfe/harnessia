@@ -52,9 +52,14 @@ export async function startServer(options: {
     add: (path: string) => Promise<string | undefined>;
     remove: (path: string) => Promise<void>;
   };
-  /** How to update the plugins that are in several versions. */
+  /** How to update the plugins that are in several versions, and turn one on or off. */
   updates: {
     plan: PlanUpdate;
+    toggle: (
+      plugin: string,
+      action: 'enable' | 'disable',
+      repository: string,
+    ) => UpdateStep | undefined;
     run: (step: UpdateStep) => Promise<StepResult>;
   };
   /** Whether a skill is on for the user in one repository. */
@@ -222,6 +227,43 @@ export async function startServer(options: {
         return json(500, { error: 'It failed. See the terminal for details.' });
       } finally {
         if (body) {
+          changing = false;
+          running = undefined;
+          last = undefined;
+        }
+      }
+    }
+
+    // GET gives the command and POST runs it. The name is only compared with the scan.
+    const toggle =
+      /^\/api\/repositories\/([^/]+)\/plugins\/([^/]+)\/(enable|disable)$/.exec(
+        request.url ?? '',
+      );
+    if (toggle) {
+      if (!hasToken(request, token)) return json(401, { error: 'Missing session key' });
+      const { method } = request;
+      if (method !== 'GET' && method !== 'POST')
+        return json(405, { error: 'Method not allowed' });
+      const isRun = method === 'POST';
+      if (isRun && changing) return json(409, { error: BUSY });
+      if (isRun) changing = true;
+      try {
+        const { repositories } = last ?? (await report());
+        const repository = repositories.find(({ id }) => id === toggle[1]);
+        const plugin = repository?.harness.plugins.find(
+          ({ name }) => encodeURIComponent(name) === toggle[2],
+        );
+        if (!repository || !plugin) return json(404, { error: 'Not found' });
+        const action = toggle[3] === 'enable' ? 'enable' : 'disable';
+        const step = options.updates.toggle(plugin.name, action, repository.path);
+        if (!step)
+          return json(422, { error: 'The name of this plugin cannot go in a command.' });
+        return json(200, isRun ? await options.updates.run(step) : step);
+      } catch (error) {
+        console.error(error);
+        return json(500, { error: 'It failed. See the terminal for details.' });
+      } finally {
+        if (isRun) {
           changing = false;
           running = undefined;
           last = undefined;

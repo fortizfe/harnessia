@@ -1,7 +1,7 @@
 import type { LoadedSkill, Override, Skill } from '@harnessia/core';
 import { useCallback, useEffect, useState } from 'react';
-import { changeOverride } from './changeOverride';
 import { Modal } from './Modal';
+import { request } from './request';
 
 interface Props {
   repository: string;
@@ -24,15 +24,16 @@ export function ToggleDialog(props: Props) {
   const [before, setBefore] = useState<Override>();
   const [error, setError] = useState<string>();
   const value = turnOn ? 'on' : 'off';
+  const url = `/api/repositories/${repository}/skills/${skill.id}/override`;
 
   const review = useCallback(async () => {
     setError(undefined);
     setCurrent(undefined);
     setPhase('ask');
-    const answer = await changeOverride(repository, skill.id);
+    const answer = await request<Override>('GET', url);
     if ('error' in answer) setError(answer.error);
     else setCurrent(answer);
-  }, [repository, skill.id]);
+  }, [url]);
   useEffect(() => {
     review();
   }, [review]);
@@ -41,7 +42,7 @@ export function ToggleDialog(props: Props) {
     if (!current) return;
     setPhase('saving');
     const { seen } = current;
-    const answer = await changeOverride(repository, skill.id, { value: next, seen });
+    const answer = await request<Override>('PUT', url, { value: next, seen });
     if ('error' in answer) setError(answer.error);
     else {
       setBefore(current);

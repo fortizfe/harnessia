@@ -1283,3 +1283,12 @@ dialog dl {
 dialog dd {
   margin: 0;
 }
+
+.skills > .switch {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+}

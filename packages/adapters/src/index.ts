@@ -3,6 +3,7 @@ import { claudeCode } from './claudeCode';
 import { otherAgents } from './otherAgents';
 
 export { overrides } from './overrides';
+export { planToggle } from './planToggle';
 export { planUpdate } from './planUpdate';
 export { runUpdate } from './runUpdate';
 

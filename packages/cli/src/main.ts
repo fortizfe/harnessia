@@ -2,7 +2,13 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { adapters, overrides, planUpdate, runUpdate } from '@harnessia/adapters';
+import {
+  adapters,
+  overrides,
+  planToggle,
+  planUpdate,
+  runUpdate,
+} from '@harnessia/adapters';
 import { createSearchFolders, scan } from '@harnessia/core';
 import { startServer } from '@harnessia/server';
 import { openBrowser } from './openBrowser';
@@ -41,7 +47,7 @@ if (mode === 'json') {
     scan: scanAll,
     folders,
     overrides,
-    updates: { plan: planUpdate, run: runUpdate },
+    updates: { plan: planUpdate, toggle: planToggle, run: runUpdate },
     assetsDir: join(import.meta.dirname, 'web'),
   });
   console.log(`Harnessia is running at ${url}\nPress Ctrl+C to stop.`);

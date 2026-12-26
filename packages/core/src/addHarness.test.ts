@@ -19,7 +19,7 @@ const repository = (path: string): Repository => ({
   path,
   skills: [],
   loaded: [],
-  harness: { instructions: [], servers: [], hooks: [] },
+  harness: { plugins: [], instructions: [], servers: [], hooks: [] },
 });
 
 const agent = (
