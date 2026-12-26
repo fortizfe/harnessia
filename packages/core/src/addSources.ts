@@ -1,5 +1,5 @@
 import { hashFolder } from './hashFolder';
-import type { Skill, Warning } from './model';
+import type { Origin, Skill, Warning } from './model';
 import { findRepositoryRoot, readRepository } from './readRepository';
 import { readSkillLock } from './readSkillLock';
 import { findGitProblem } from './runGit';
@@ -8,6 +8,8 @@ import { findGitProblem } from './runGit';
 export async function addSources(skills: Skill[]): Promise<Warning[]> {
   const repositories = new Map<string, Skill[]>();
   for (const skill of skills) {
+    const version = pluginOf(skill)?.version;
+    if (version) skill.version ??= { value: version, source: 'plugin' };
     const root = await findRepositoryRoot(skill.realPath);
     if (root) repositories.set(root, [...(repositories.get(root) ?? []), skill]);
   }
@@ -16,7 +18,8 @@ export async function addSources(skills: Skill[]): Promise<Warning[]> {
 
   for (const skill of skills) {
     if (skill.origin.kind === 'unknown') {
-      skill.origin = (await readSkillLock(skill.realPath)) ?? skill.origin;
+      skill.origin =
+        (await readSkillLock(skill.realPath)) ?? pluginOrigin(skill) ?? skill.origin;
     }
     skill.version ??= await hashFolder(skill.realPath).then(
       (value) => ({ value, source: 'hash' as const }),
@@ -24,6 +27,14 @@ export async function addSources(skills: Skill[]): Promise<Warning[]> {
     );
   }
   return warnings;
+}
+
+const pluginOf = (skill: Skill) =>
+  skill.installations.find((installation) => installation.plugin)?.plugin;
+
+function pluginOrigin(skill: Skill): Origin | undefined {
+  const plugin = pluginOf(skill);
+  return plugin && { kind: 'declared', name: plugin.name, file: plugin.file };
 }
 
 async function addRepositories(repositories: Map<string, Skill[]>): Promise<Warning[]> {

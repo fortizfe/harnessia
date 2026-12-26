@@ -1,8 +1,8 @@
-import type { Skill } from '@harnessia/core';
+import type { Installation, Skill } from '@harnessia/core';
 import { SkillSource } from './SkillSource';
 
 export function SkillCard({ skill }: { skill: Skill }) {
-  const scopes = [...new Set(skill.installations.map((i) => i.scope))];
+  const scopes = [...new Set(skill.installations.map(describeScope))];
   const count = skill.installations.length;
 
   return (
@@ -20,4 +20,10 @@ export function SkillCard({ skill }: { skill: Skill }) {
       <SkillSource skill={skill} />
     </li>
   );
+}
+
+function describeScope({ scope, plugin, project }: Installation): string {
+  const place =
+    project?.split(/[\\/]/).at(-1) ?? (scope === 'plugin' ? 'user' : undefined);
+  return [scope, plugin?.name, place].filter(Boolean).join(' · ');
 }

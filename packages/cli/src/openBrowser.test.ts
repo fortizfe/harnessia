@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { dirname } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openBrowser } from './openBrowser';
 
@@ -32,6 +33,13 @@ describe('openBrowser', () => {
       ['/c', 'start', 'http://127.0.0.1:1/#key'],
       expect.anything(),
     );
+  });
+
+  it('does not keep the current folder in use', () => {
+    openBrowser('http://127.0.0.1:1/#key');
+
+    const options = expect.objectContaining({ cwd: dirname(process.execPath) });
+    expect(spawn).toHaveBeenCalledWith(expect.anything(), expect.anything(), options);
   });
 
   it.each([

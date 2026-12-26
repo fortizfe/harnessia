@@ -2,12 +2,26 @@ import type { Dirent } from 'node:fs';
 import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { addSources } from './addSources';
-import type { AgentAdapter, ScanResult, Skill, Warning, WarningKind } from './model';
+import type {
+  AgentAdapter,
+  Installation,
+  ScanResult,
+  SearchFolder,
+  Skill,
+  Warning,
+  WarningKind,
+} from './model';
 import { parseSkill } from './parseSkill';
 
-export async function scan(adapters: AgentAdapter[]): Promise<ScanResult> {
+export async function scan(
+  adapters: AgentAdapter[],
+  search: { folders: SearchFolder[]; warnings: Warning[] } = {
+    folders: [],
+    warnings: [],
+  },
+): Promise<ScanResult> {
   const skills = new Map<string, Skill>();
-  const warnings: Warning[] = [];
+  const warnings: Warning[] = [...search.warnings];
   const warn = (kind: WarningKind, paths: string[], message: string) => {
     warnings.push({ kind, paths, message });
   };
@@ -29,7 +43,8 @@ export async function scan(adapters: AgentAdapter[]): Promise<ScanResult> {
     }
   }
 
-  async function add(path: string, folderName: string, agent: string, scope: string) {
+  async function add(installation: Installation) {
+    const { path } = installation;
     let realPath: string;
     try {
       realPath = await realpath(path);
@@ -39,7 +54,6 @@ export async function scan(adapters: AgentAdapter[]): Promise<ScanResult> {
       return;
     }
 
-    const installation = { path, agent, scope };
     const known = skills.get(realPath);
     if (known) {
       known.installations.push(installation);
@@ -65,7 +79,7 @@ export async function scan(adapters: AgentAdapter[]): Promise<ScanResult> {
       return;
     }
 
-    const { name, summary, invalidYaml, version } = parseSkill(text, folderName);
+    const { name, summary, invalidYaml, version } = parseSkill(text, basename(path));
     if (invalidYaml)
       warn('invalid-yaml', [path], 'The SKILL.md frontmatter is not valid');
     skills.set(realPath, {
@@ -78,16 +92,22 @@ export async function scan(adapters: AgentAdapter[]): Promise<ScanResult> {
     });
   }
 
+  const folders = search.folders.filter((f) => !f.problem).map((f) => f.path);
   for (const adapter of adapters) {
-    for (const root of await adapter.locate()) {
+    const located = await adapter.locate(folders);
+    warnings.push(...located.warnings);
+    for (const { path, skip = [], isSkill, ...details } of located.roots) {
+      const found = { ...details, agent: adapter.id };
+      if (isSkill) {
+        await add({ path, ...found });
+        continue;
+      }
       // Sorted so that the same disk always gives the same output.
-      const entries = (await listEntries(root.path)).sort((a, b) =>
-        compare(a.name, b.name),
-      );
+      const entries = (await listEntries(path)).sort((a, b) => compare(a.name, b.name));
       for (const entry of entries) {
-        if (entry.name.startsWith('.') || root.skip.includes(entry.name)) continue;
+        if (entry.name.startsWith('.') || skip.includes(entry.name)) continue;
         if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
-        await add(join(root.path, entry.name), entry.name, adapter.id, root.scope);
+        await add({ path: join(path, entry.name), ...found });
       }
     }
   }
@@ -102,7 +122,7 @@ export async function scan(adapters: AgentAdapter[]): Promise<ScanResult> {
   }
 
   warnings.push(...(await addSources(sorted)));
-  return { skills: sorted, warnings };
+  return { skills: sorted, warnings, folders: search.folders };
 }
 
 async function isLink(path: string): Promise<boolean> {

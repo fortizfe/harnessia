@@ -59,6 +59,10 @@ describe('SkillCard', () => {
     expect(valueUnder('Version')).toBe('1.0.0-beta.1 · from metadata');
     cleanup();
 
+    show({ version: { value: '5.4.0', source: 'plugin' } });
+    expect(valueUnder('Version')).toBe('5.4.0 · from the plugin');
+    cleanup();
+
     show({});
     expect(valueUnder('Version')).toBe('Cannot be read');
   });
@@ -76,5 +80,31 @@ describe('SkillCard', () => {
     expect(valueUnder('Installed at')).toBe('/skills/alpha');
     expect(valueUnder('Real path')).toBe('/repo/alpha');
     expect(valueUnder('Remote')).toBe(url);
+  });
+
+  it('names the project and the plugin of each installation', () => {
+    const plugin = { name: 'tools@market', version: '1', file: '/f' };
+    const base = { path: '/x', agent: 'a' };
+    show({
+      installations: [
+        { ...base, scope: 'personal' },
+        { ...base, scope: 'project', project: '/code/app' },
+        { ...base, scope: 'plugin', plugin },
+        { ...base, scope: 'plugin', plugin, project: 'C:\\code\\web' },
+        { ...base, scope: 'synced' },
+        { ...base, scope: 'synced', plugin },
+      ],
+    });
+
+    for (const text of [
+      'personal',
+      'project · app',
+      'plugin · tools@market · user',
+      'plugin · tools@market · web',
+      'synced',
+      'synced · tools@market',
+    ]) {
+      expect(screen.getByText(text)).toBeDefined();
+    }
   });
 });

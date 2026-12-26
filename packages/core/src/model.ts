@@ -1,6 +1,16 @@
 export interface ScanResult {
   skills: Skill[];
   warnings: Warning[];
+  folders: SearchFolder[];
+}
+
+/** Where projects are looked for. */
+export interface SearchFolder {
+  path: string;
+  /** The folder the command runs in: always searched, never saved. */
+  current?: boolean;
+  /** Why a saved folder is not searched. */
+  problem?: string;
 }
 
 /** A scan as the API serves it. */
@@ -27,7 +37,7 @@ export type Origin =
 
 export interface Version {
   value: string;
-  source: 'metadata' | 'commit' | 'hash';
+  source: 'metadata' | 'plugin' | 'commit' | 'hash';
   date?: string;
   modified?: boolean;
 }
@@ -35,7 +45,20 @@ export interface Version {
 export interface Installation {
   path: string;
   agent: string;
-  scope: string;
+  scope: Scope;
+  /** Folder of the project it is installed for, if it is not for the whole user. */
+  project?: string;
+  plugin?: Plugin;
+}
+
+export type Scope = 'personal' | 'project' | 'plugin' | 'synced';
+
+export interface Plugin {
+  /** `plugin@marketplace` when the marketplace is known. */
+  name: string;
+  version?: string;
+  /** The file that says so. */
+  file: string;
 }
 
 export interface Warning {
@@ -52,15 +75,20 @@ export type WarningKind =
   | 'unreadable'
   | 'duplicate-name'
   | 'git-missing'
-  | 'git-failed';
+  | 'git-failed'
+  | 'search-folder'
+  | 'invalid-config';
 
 export interface AgentAdapter {
   id: string;
-  locate(): Promise<SkillRoot[]>;
+  /** `folders` are the ones to look for projects in. */
+  locate(folders: string[]): Promise<{ roots: SkillRoot[]; warnings: Warning[] }>;
 }
 
-export interface SkillRoot {
-  path: string;
-  scope: string;
-  skip: string[];
+/** A folder that holds skills. */
+export interface SkillRoot extends Omit<Installation, 'agent'> {
+  /** Entries that are not skills. */
+  skip?: string[];
+  /** The folder is itself the skill. */
+  isSkill?: boolean;
 }

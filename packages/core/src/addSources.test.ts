@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SkillRoot } from './model';
 import { scan } from './scan';
 import { commitAll, git, writeSkill } from './testing';
 
@@ -34,10 +35,9 @@ afterEach(async () => {
 const versioned = '---\ndescription: d\nmetadata:\n  version: 1.0\n---\n';
 const link = (target: string, name: string) =>
   symlink(target, join(skills, name), 'junction');
-const scanSkills = () =>
-  scan([
-    { id: 'test', locate: async () => [{ path: skills, scope: 'personal', skip: [] }] },
-  ]);
+const scanSkills = () => scanRoots({ path: skills, scope: 'personal' });
+const scanRoots = (...roots: SkillRoot[]) =>
+  scan([{ id: 'test', locate: async () => ({ roots, warnings: [] }) }]);
 
 async function linkFromRepository(name: string, content?: string) {
   const folder = await writeSkill(join(repo, name), content);
@@ -115,6 +115,30 @@ describe('origin and version', () => {
     expect(result.skills).toMatchObject([
       { origin: { kind: 'unknown' }, version: { source: 'hash' } },
       { origin: { kind: 'unknown' }, version: { source: 'metadata' } },
+    ]);
+  });
+
+  it('uses the version and name of the plugin, after metadata', async () => {
+    const plugin = { name: 'tools@market', version: '2.1', file: '/installed.json' };
+    await writeSkill(join(skills, 'one'));
+    await writeSkill(join(skills, 'two'), versioned);
+    await writeSkill(join(base, 'single'));
+
+    const { skills: found } = await scanRoots(
+      { path: skills, scope: 'plugin', project: '/p', plugin },
+      { path: join(base, 'single'), scope: 'plugin', plugin, isSkill: true },
+    );
+
+    const origin = { kind: 'declared', name: 'tools@market', file: '/installed.json' };
+    expect(found).toMatchObject([
+      {
+        name: 'one',
+        installations: [{ scope: 'plugin', project: '/p', plugin }],
+        origin,
+        version: { value: '2.1', source: 'plugin' },
+      },
+      { name: 'single', origin, version: { source: 'plugin' } },
+      { name: 'two', origin, version: { source: 'metadata' } },
     ]);
   });
 
