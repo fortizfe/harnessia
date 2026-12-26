@@ -19,7 +19,8 @@ export async function checkRemote(root: string, timeout = 20_000): Promise<Remot
   const remote = await repositoryRemote(root);
   if ('reason' in remote) return result('not-comparable', remote.reason);
   const { url, ref } = remote;
-  if (!ADDRESS.test(url) || url.includes('::')) {
+  // `name::address` runs a helper program; an IPv6 address has `::` further on.
+  if (!ADDRESS.test(url) || /^[a-z0-9+.-]+::/i.test(url)) {
     return result('not-comparable', 'Only https and ssh remotes can be checked.');
   }
 
@@ -70,15 +71,16 @@ export async function checkRemote(root: string, timeout = 20_000): Promise<Remot
   return result(included ? 'up-to-date' : 'updates');
 }
 
-/** The `ssh` of the user, told never to ask for a password or wait for ever. */
+/** The `ssh` of the user, chosen as git does, told never to ask or wait for ever. */
 async function sshCommand(): Promise<string> {
+  const { GIT_SSH_COMMAND, GIT_SSH } = process.env;
+  const configured = async () => {
+    const args = ['config', '--get', 'core.sshCommand'];
+    return (await unlessAbsent(runGit(args, { outside: true })))?.trimEnd();
+  };
   const command =
-    process.env.GIT_SSH_COMMAND ||
-    (
-      await unlessAbsent(
-        runGit(['config', '--get', 'core.sshCommand'], { outside: true }),
-      )
-    )?.trimEnd() ||
-    'ssh';
+    GIT_SSH_COMMAND || (await configured()) || (GIT_SSH ? `"${GIT_SSH}"` : 'ssh');
+  // PuTTY does not take the options of OpenSSH.
+  if (/plink(\.exe)?"?$/i.test(command)) return `${command} -batch`;
   return `${command} -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3`;
 }

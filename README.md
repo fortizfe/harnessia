@@ -72,7 +72,10 @@ repository is not touched.
 Only **Check** and **Check all**. Git uses the credentials you already have and never asks
 for one: if they are not enough, the repository is not reachable. Git runs outside your
 repository, so only your own Git settings count. Settings that a repository keeps for its
-own connections, such as `core.sshCommand` or a credential helper, are ignored. If you use
+own connections, such as `core.sshCommand` or a credential helper, are ignored. So are the
+settings you apply by folder with `includeIf`: if `git pull` works in a repository and
+**Check** does not, this may be why. `GIT_SSH`, `GIT_SSH_COMMAND` and `GIT_SSL_CAINFO` are
+honoured. If you use
 an `ssh` program other than OpenSSH, it may not work.
 
 ## Which skills it finds
@@ -189,7 +192,8 @@ is `metadata`, `plugin`, `commit` or `hash`. An installation from a project has 
 and one from a plugin has `plugin`. There is no `version` when the files cannot be read.
 
 `availableSkills` are the skills that a repository has and you have not installed, with no
-`installations`. A repository has no `state` when Git cannot read it. `--json` never uses
+`installations`. A repository has no `state` when Git cannot read it, and no
+`state.modified` when Git could not look at its changes in time. `--json` never uses
 the network.
 
 Problems never stop the scan. They are listed under `warnings`:

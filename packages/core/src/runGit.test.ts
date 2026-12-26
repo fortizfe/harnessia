@@ -70,6 +70,14 @@ describe('runGit', () => {
       expect(await findGitProblem()).toBeUndefined();
     });
 
+    it('passes the certificates of the user on only to reach a remote', async () => {
+      await fakeGit('echo "ca=$GIT_SSL_CAINFO"');
+      vi.stubEnv('GIT_SSL_CAINFO', '/my/ca.pem');
+
+      expect(await runGit(['x'], { network: true })).toContain('ca=/my/ca.pem');
+      expect(await runGit(['x'])).not.toContain('/my/ca.pem');
+    });
+
     it('says when git does not work', async () => {
       await fakeGit('exit 1');
 

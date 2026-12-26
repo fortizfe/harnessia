@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import {
   appendFile,
   mkdir,
@@ -12,7 +13,7 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findRepositoryRoot, readRepository } from './readRepository';
 import { commitAll, fingerprint, git, writeSkill } from './testing';
 
@@ -164,6 +165,31 @@ describe('readRepository', () => {
     await mkdir(join(fake, '.git'), { recursive: true });
 
     await expect(readRepository(fake, [fake])).rejects.toThrow();
+  });
+});
+
+// A fake `git` needs a shell script, which Windows cannot run as a program.
+describe.skipIf(process.platform === 'win32')('when `git status` fails', () => {
+  it('keeps the versions, the branch and the commit', async () => {
+    const id = commitAll(repo);
+    const real = execFileSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' });
+    const bin = join(base, 'bin');
+    await mkdir(bin);
+    // Only the look at the whole working copy fails, as a slow one would.
+    await writeFile(
+      join(bin, 'git'),
+      `#!/bin/sh\ncase "$*" in *--untracked-files=normal*) exit 128;; esac\nexec ${real.trim()} "$@"\n`,
+      { mode: 0o755 },
+    );
+    vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
+
+    const { state, versions, failed } = await readRepository(repo, [one]);
+
+    expect(state).toMatchObject({ branch: expect.any(String), commit: { id } });
+    expect(state).not.toHaveProperty('modified');
+    expect(versions.get(one)).toMatchObject({ value: id, source: 'commit' });
+    expect(failed).toBe(false);
+    vi.unstubAllEnvs();
   });
 });
 

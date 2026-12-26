@@ -22,7 +22,10 @@ export interface GitOptions {
  */
 export async function runGit(args: string[], options: GitOptions = {}): Promise<string> {
   const { repository, config = [], timeout = 10_000, network, outside } = options;
-  const inherited = Object.entries(process.env).filter(([name]) => !/^GIT_/i.test(name));
+  // Behind some proxies, only the certificates of the user reach the remote.
+  const inherited = Object.entries(process.env).filter(
+    ([name]) => !/^GIT_/i.test(name) || (network && name === 'GIT_SSL_CAINFO'),
+  );
   const settings = [
     ['core.fsmonitor', 'false'],
     ['core.hooksPath', '/dev/null'],

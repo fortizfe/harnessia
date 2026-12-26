@@ -65,7 +65,12 @@ export async function readRepository(
 
   try {
     result.state = await readState(git);
-    if (tracked.size === 0 || !result.state.commit) return result;
+  } catch {
+    result.failed = true;
+  }
+
+  try {
+    if (tracked.size === 0 || !(await hasCommits(git))) return result;
 
     const paths = [...tracked].map((folder) => pathOf(folder) || '.');
     const changes = await readChanges(paths, git);
@@ -128,25 +133,30 @@ function describeOrigin(path: string, settings: [string, string][]): RepositoryO
   return { kind: 'repository', name, path, ...(url && { url }) };
 }
 
+/** Looking at the whole working copy may fail or take too long; the rest does not. */
 async function readState(git: GitOptions): Promise<RepositoryState> {
-  const args = ['status', '--porcelain=v2', '--branch', '-z', '--no-ahead-behind'];
-  const entries = split(
-    await runGit([...args, '--untracked-files=normal', '--ignore-submodules=all'], git),
-  );
-  const header = (name: string) =>
-    entries.find((e) => e.startsWith(`# branch.${name} `))?.slice(name.length + 10);
-  const branch = header('head');
-  const id = header('oid');
-  const state: RepositoryState = {
-    modified: entries.some((entry) => !entry.startsWith('#')),
-  };
-  if (branch && branch !== '(detached)') state.branch = branch;
-  if (id && id !== '(initial)') {
-    const log = ['rev-list', '-1', '--format=%cI%n%s', id];
-    const [, date = '', subject = ''] = (await runGit(log, git)).split('\n');
-    state.commit = { id, date, subject };
+  const head = await unlessAbsent(runGit(['symbolic-ref', '-q', 'HEAD'], git));
+  const branch = head?.trimEnd().replace(/^refs\/heads\//, '');
+  const state: RepositoryState = { ...(branch && { branch }) };
+  if (await hasCommits(git)) {
+    const log = ['rev-list', '-1', '--format=%cI%n%s', 'HEAD'];
+    const [header = '', date = '', subject = ''] = (await runGit(log, git)).split('\n');
+    state.commit = { id: header.replace('commit ', ''), date, subject };
   }
+  const status = ['status', '--porcelain', '--untracked-files=normal'];
+  await runGit([...status, '--ignore-submodules=all'], git).then(
+    (output) => {
+      state.modified = output !== '';
+    },
+    () => {},
+  );
   return state;
+}
+
+async function hasCommits(git: GitOptions): Promise<boolean> {
+  return !!(await unlessAbsent(
+    runGit(['rev-parse', '--verify', '--quiet', 'HEAD'], git),
+  ));
 }
 
 async function readChanges(paths: string[], git: GitOptions): Promise<string[]> {

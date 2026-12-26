@@ -37,8 +37,8 @@ export interface RepositoryState {
   branch?: string;
   /** Missing before the first commit. */
   commit?: { id: string; date: string; subject: string };
-  /** There are changes that are not committed. */
-  modified: boolean;
+  /** There are changes that are not committed. Missing when git could not look. */
+  modified?: boolean;
 }
 
 /** What asking the remote of a repository says. */

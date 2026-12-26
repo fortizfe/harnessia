@@ -52,7 +52,7 @@ export function RepositoryCard({
                 : 'No commits yet'}
             </dd>
             <dt>Changes</dt>
-            <dd>{state.modified ? 'Uncommitted changes' : 'No uncommitted changes'}</dd>
+            <dd>{describeChanges(state.modified)}</dd>
           </>
         )}
         <dt>Path</dt>
@@ -88,4 +88,9 @@ export function RepositoryCard({
       )}
     </li>
   );
+}
+
+function describeChanges(modified?: boolean): string {
+  if (modified === undefined) return 'Could not be checked';
+  return modified ? 'Uncommitted changes' : 'No uncommitted changes';
 }

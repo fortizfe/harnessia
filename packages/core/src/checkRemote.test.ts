@@ -1,4 +1,12 @@
-import { chmod, mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises';
+import {
+  chmod,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -146,8 +154,39 @@ describe('checkRemote', () => {
 
     await checkRemote(repo);
 
-    const { readFile } = await import('node:fs/promises');
     expect(await readFile(log, 'utf8')).toContain('-o BatchMode=yes');
+  });
+
+  /** An `ssh` named by the environment, with no setting of git. */
+  async function useGitSsh(name: string) {
+    await rm(join(home, '.gitconfig'));
+    const file = join(base, name);
+    const log = slashed(join(base, 'args'));
+    await writeFile(file, `#!/bin/sh\necho "$@" >> "${log}"\n${answer}\n`);
+    await chmod(file, 0o755);
+    vi.stubEnv('GIT_SSH', slashed(file));
+    return async () => (await readFile(join(base, 'args'), 'utf8')).split('\n');
+  }
+
+  it('uses the ssh program of GIT_SSH', async () => {
+    const calls = await useGitSsh('my-ssh');
+
+    expect(await status()).toBe('up-to-date');
+    expect(await calls()).toContainEqual(expect.stringContaining('-o BatchMode=yes'));
+  });
+
+  it('tells plink not to ask in its own words', async () => {
+    const calls = await useGitSsh('plink');
+
+    expect(await status()).toBe('up-to-date');
+    expect(await calls()).toContainEqual(expect.stringMatching(/^-batch /));
+    expect(await calls()).not.toContainEqual(expect.stringContaining('BatchMode'));
+  });
+
+  it('checks an IPv6 address, which also has two colons', async () => {
+    git(repo, 'remote', 'set-url', 'origin', `ssh://git@[::1]${slashed(server)}`);
+
+    expect(await status()).not.toBe('not-comparable');
   });
 
   it('runs no command chosen by the repository', async () => {

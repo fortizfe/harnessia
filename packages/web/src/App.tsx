@@ -16,22 +16,26 @@ export function App() {
   const list = useRef('');
   if (!id) list.current = view;
   const shown = useRef(view);
-  const opened = useRef(id);
+  /** The open skill and the list it was opened from. */
+  const opened = useRef({ id, from: '' });
 
   // Back on a list: where it was, on the skill that was open.
   useLayoutEffect(() => {
-    if (view === shown.current) return;
+    const left = shown.current;
+    if (view === left) return;
     shown.current = view;
     if (id) {
-      opened.current = id;
+      opened.current = { id, from: left };
       return;
     }
     window.scrollTo(0, positions.current.get(view) ?? 0);
-    if (!opened.current) return;
+    const { id: skill, from } = opened.current;
+    opened.current = { id: '', from: '' };
+    // Going to another view keeps the focus on what was used to get there.
+    if (!skill || from !== view) return;
     const prefix = view ? 'repo-skill' : 'skill';
-    const link = document.getElementById(`${prefix}-${opened.current}`);
+    const link = document.getElementById(`${prefix}-${skill}`);
     (link ?? document.getElementById('search'))?.focus({ preventScroll: true });
-    opened.current = '';
   }, [view, id]);
 
   return (

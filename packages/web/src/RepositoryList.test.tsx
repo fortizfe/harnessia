@@ -187,6 +187,27 @@ describe('repositories view', () => {
     await waitFor(() => expect(document.activeElement?.textContent).toBe('spare'));
   });
 
+  it('leaves the focus alone when a skill is left for another view', async () => {
+    render(<App />);
+    const alpha = await card('alpha');
+    await userEvent.click(alpha.getByText('Skills (1)', { exact: false }));
+    await userEvent.click(alpha.getByRole('link', { name: 'spare' }));
+    await screen.findByRole('heading', { name: 'spare' });
+    const skills = screen.getByRole('link', { name: 'Skills' });
+
+    await userEvent.click(skills);
+
+    await screen.findByRole('searchbox');
+    expect(document.activeElement).toBe(skills);
+  });
+
+  it('says when the changes of a repository could not be checked', async () => {
+    report.repositories = [repository('alpha', { state: { branch: 'main', commit } })];
+    render(<App />);
+
+    expect((await card('alpha')).getByText('Could not be checked')).toBeDefined();
+  });
+
   it('lists only names and paths, and says why, without git', async () => {
     report.warnings = [
       { kind: 'git-missing', paths: ['/code/alpha'], message: 'Git is not installed.' },
