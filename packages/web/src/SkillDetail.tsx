@@ -12,10 +12,12 @@ interface Props {
   id: string;
   /** Missing when the last scan no longer has it. */
   skill?: Skill;
+  /** The list it was opened from: `repositories`, or empty for the skills. */
+  back: string;
   scannedAt: string;
 }
 
-export function SkillDetail({ id, skill, scannedAt }: Props) {
+export function SkillDetail({ id, skill, back, scannedAt }: Props) {
   const { document: content, error, gone, retry } = useSkillDocument(id, scannedAt);
   const title = useRef<HTMLHeadingElement>(null);
   const found = gone ? undefined : skill;
@@ -36,8 +38,8 @@ export function SkillDetail({ id, skill, scannedAt }: Props) {
 
   return (
     <article className="detail">
-      <a className="back" href={`#${sessionKey()}`}>
-        <span aria-hidden="true">‹ </span>Back to skills
+      <a className="back" href={`#${sessionKey()}${back && `/${back}`}`}>
+        <span aria-hidden="true">‹ </span>Back to {back || 'skills'}
       </a>
       <h2 ref={title} tabIndex={-1}>
         {found ? found.name : 'This skill is no longer there.'}

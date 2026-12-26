@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto';
 import type { Dirent } from 'node:fs';
 import { lstat, readdir, realpath, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { addSources } from './addSources';
+import { createSkill } from './createSkill';
 import type {
   AgentAdapter,
   Installation,
@@ -12,8 +12,6 @@ import type {
   Warning,
   WarningKind,
 } from './model';
-import { parseSkill } from './parseSkill';
-import { readSkillFile } from './readSkillFile';
 
 export async function scan(
   adapters: AgentAdapter[],
@@ -62,10 +60,10 @@ export async function scan(
       return;
     }
 
-    let text: string | undefined;
+    let created: Awaited<ReturnType<typeof createSkill>>;
     try {
-      text = await readSkillFile(realPath);
-      if (text === undefined) {
+      created = await createSkill(realPath, basename(path));
+      if (!created) {
         warn('unreadable', [path], 'SKILL.md links to a file with another name');
         return;
       }
@@ -76,23 +74,17 @@ export async function scan(
       return;
     }
 
-    const { name, summary, invalidYaml, version } = parseSkill(text, basename(path));
-    if (invalidYaml)
+    if (created.invalidYaml)
       warn('invalid-yaml', [path], 'The SKILL.md frontmatter is not valid');
-    skills.set(realPath, {
-      id: createHash('sha256').update(realPath).digest('hex').slice(0, 16),
-      name,
-      summary,
-      realPath,
-      installations: [installation],
-      origin: { kind: 'unknown' },
-      version: version ? { value: version, source: 'metadata' } : undefined,
-    });
+    created.skill.installations.push(installation);
+    skills.set(realPath, created.skill);
   }
 
   const folders = search.folders.filter((f) => !f.problem).map((f) => f.path);
+  const found: string[] = [];
   for (const adapter of adapters) {
     const located = await adapter.locate(folders);
+    found.push(...(located.repositories ?? []));
     warnings.push(...located.warnings);
     for (const { path, skip = [], isSkill, ...details } of located.roots) {
       const found = { ...details, agent: adapter.id };
@@ -119,8 +111,17 @@ export async function scan(
     warn('duplicate-name', paths, `Different skills are named "${name}"`);
   }
 
-  warnings.push(...(await addSources(sorted)));
-  return { skills: sorted, warnings, folders: search.folders };
+  const sources = await addSources(sorted, found);
+  warnings.push(...sources.warnings);
+  return {
+    skills: sorted,
+    warnings,
+    folders: search.folders,
+    repositories: sources.repositories,
+    availableSkills: sources.availableSkills.sort(
+      (a, b) => compare(a.name, b.name) || compare(a.realPath, b.realPath),
+    ),
+  };
 }
 
 async function isLink(path: string): Promise<boolean> {

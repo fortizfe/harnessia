@@ -14,6 +14,8 @@ const installation = (path: string) => ({
 const report: ScanReport = {
   scannedAt: '2026-01-01T10:00:00.000Z',
   folders: [],
+  repositories: [],
+  availableSkills: [],
   skills: [
     {
       name: 'alpha',

@@ -1,69 +1,48 @@
-import type { Origin, Scope } from '@harnessia/core';
-import { useLayoutEffect, useRef, useState } from 'react';
-import { FilterSelect } from './FilterSelect';
-import { FolderEditor } from './FolderEditor';
+import { useLayoutEffect, useRef } from 'react';
+import { RepositoryList } from './RepositoryList';
 import { Skeleton } from './Skeleton';
-import { SkillCard } from './SkillCard';
 import { SkillDetail } from './SkillDetail';
+import { SkillList } from './SkillList';
 import { useScan } from './useScan';
-import { useSkillId } from './useSkillId';
-import { WarningList } from './WarningList';
-
-const SCOPES: Record<Scope, string> = {
-  personal: 'Personal',
-  project: 'Project',
-  plugin: 'Plugin',
-  synced: 'Synced',
-};
-const ORIGINS: Record<Origin['kind'], string> = {
-  repository: 'Repository',
-  declared: 'Declared',
-  unknown: 'Unknown',
-};
+import { useView } from './useView';
+import { ViewNav } from './ViewNav';
 
 export function App() {
   const { report, loading, error, refresh, changeFolder } = useScan();
-  const [query, setQuery] = useState('');
-  const [scope, setScope] = useState('');
-  const [origin, setOrigin] = useState('');
-  const search = useRef<HTMLInputElement>(null);
-  const position = useRef(0);
-  const opened = useRef('');
-  const id = useSkillId(() => {
-    position.current = window.scrollY;
-  });
+  const positions = useRef(new Map<string, number>());
+  const view = useView((from) => positions.current.set(from, window.scrollY));
+  const id = view === 'repositories' ? '' : view;
+  /** The list on screen, or the one the open skill was chosen from. */
+  const list = useRef('');
+  if (!id) list.current = view;
+  const shown = useRef(view);
+  /** The open skill and the list it was opened from. */
+  const opened = useRef({ id, from: '' });
 
-  // Back on the list: where it was, on the skill that was open.
+  // Back on a list: where it was, on the skill that was open.
   useLayoutEffect(() => {
+    const left = shown.current;
+    if (view === left) return;
+    shown.current = view;
     if (id) {
-      opened.current = id;
-    } else if (opened.current) {
-      window.scrollTo(0, position.current);
-      const link = document.getElementById(`skill-${opened.current}`);
-      (link ?? search.current)?.focus({ preventScroll: true });
-      opened.current = '';
+      opened.current = { id, from: left };
+      return;
     }
-  }, [id]);
-
-  const wanted = query.trim().toLowerCase();
-  const skills = (report?.skills ?? []).filter(
-    (skill) =>
-      `${skill.name}\n${skill.summary}`.toLowerCase().includes(wanted) &&
-      (!scope || skill.installations.some((i) => i.scope === scope)) &&
-      (!origin || skill.origin.kind === origin),
-  );
-
-  const clear = () => {
-    setQuery('');
-    setScope('');
-    setOrigin('');
-    search.current?.focus();
-  };
+    window.scrollTo(0, positions.current.get(view) ?? 0);
+    const { id: skill, from } = opened.current;
+    opened.current = { id: '', from: '' };
+    // Going to another view keeps the focus on what was used to get there.
+    if (!skill || from !== view) return;
+    const prefix = view ? 'repo-skill' : 'skill';
+    const link = document.getElementById(`${prefix}-${skill}`);
+    (link ?? document.getElementById('search'))?.focus({ preventScroll: true });
+  }, [view, id]);
 
   return (
     <>
       <header>
         <h1>Harnessia</h1>
+        <ViewNav view={view} />
         {report && (
           <p>
             Last scan{' '}
@@ -91,62 +70,21 @@ export function App() {
           <SkillDetail
             key={id}
             id={id}
-            skill={report.skills.find((skill) => skill.id === id)}
+            skill={[...report.skills, ...report.availableSkills].find((s) => s.id === id)}
+            back={list.current}
             scannedAt={report.scannedAt}
           />
         )}
         {report && (
-          // Hidden, not removed: it keeps what was typed, chosen and unfolded.
-          <div hidden={Boolean(id)}>
-            <label className="visually-hidden" htmlFor="search">
-              Search skills
-            </label>
-            <input
-              id="search"
-              ref={search}
-              type="search"
-              placeholder="Search skills…"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            <div className="filters">
-              <FilterSelect
-                label="Scope"
-                options={SCOPES}
-                value={scope}
-                onChange={setScope}
-              />
-              <FilterSelect
-                label="Origin"
-                options={ORIGINS}
-                value={origin}
-                onChange={setOrigin}
-              />
-              {(query || scope || origin) && (
-                <button type="button" onClick={clear}>
-                  Clear filters
-                </button>
-              )}
+          // Hidden, not removed: they keep what was typed, chosen and unfolded.
+          <>
+            <div hidden={view !== ''}>
+              <SkillList report={report} onFolderChange={changeFolder} />
             </div>
-            <FolderEditor folders={report.folders} onChange={changeFolder} />
-            <WarningList warnings={report.warnings} />
-            <p className="count" role="status" aria-label="Results">
-              {skills.length === 1 ? '1 skill' : `${skills.length} skills`}
-            </p>
-            {report.skills.length === 0 && (
-              <p>
-                No skills found. You can add your project folders in “Search folders”.
-              </p>
-            )}
-            {report.skills.length > 0 && skills.length === 0 && (
-              <p>Nothing matches your search and filters.</p>
-            )}
-            <ul className="grid" aria-label="Skills">
-              {skills.map((skill) => (
-                <SkillCard key={skill.realPath} skill={skill} />
-              ))}
-            </ul>
-          </div>
+            <div hidden={view !== 'repositories'}>
+              <RepositoryList report={report} />
+            </div>
+          </>
         )}
       </main>
     </>

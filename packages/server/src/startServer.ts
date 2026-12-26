@@ -3,7 +3,12 @@ import { readdir, readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, relative, sep } from 'node:path';
-import { readSkillDocument, type ScanReport, type ScanResult } from '@harnessia/core';
+import {
+  checkRemote,
+  readSkillDocument,
+  type ScanReport,
+  type ScanResult,
+} from '@harnessia/core';
 import { readPath } from './readPath';
 
 export interface PanelServer {
@@ -102,6 +107,24 @@ export async function startServer(options: {
       }
     }
 
+    // POST, as it uses the network. The id is only compared with those of the last scan.
+    const check = /^\/api\/repositories\/([^/]+)\/check$/.exec(request.url ?? '');
+    if (check) {
+      if (!hasToken(request, token)) return json(401, { error: 'Missing session key' });
+      if (request.method !== 'POST') return json(405, { error: 'Method not allowed' });
+      try {
+        const { repositories } = last ?? (await report());
+        const repository = repositories.find((candidate) => candidate.id === check[1]);
+        if (!repository) return json(404, { error: 'Not found' });
+        return json(200, await checkRemote(repository.path));
+      } catch (error) {
+        console.error(error);
+        return json(500, {
+          error: 'The check failed. See the terminal for details.',
+        });
+      }
+    }
+
     if (request.method !== 'GET') return json(405, { error: 'Method not allowed' });
 
     if (request.url === '/api/scan') {
@@ -119,8 +142,8 @@ export async function startServer(options: {
       if (!hasToken(request, token)) return json(401, { error: 'Missing session key' });
       const id = request.url.slice('/api/skills/'.length);
       try {
-        const { skills } = last ?? (await report());
-        const skill = skills.find((candidate) => candidate.id === id);
+        const { skills, availableSkills } = last ?? (await report());
+        const skill = [...skills, ...availableSkills].find((one) => one.id === id);
         const document = skill && (await readSkillDocument(skill.realPath));
         if (!document) return json(404, { error: 'Not found' });
         return json(200, document);

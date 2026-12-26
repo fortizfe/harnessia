@@ -52,11 +52,31 @@ async function addOrigins() {
   const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args]);
   git('init', '-q');
   git('remote', 'add', 'origin', 'https://user:secret@github.com/you/skills.git');
+  await mkdir(join(repo, 'spare'));
+  await writeFile(join(repo, 'spare', 'SKILL.md'), 'Not installed yet');
   git('add', '--all');
   git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'one');
 
   const skills = { 'release-notes': { source: 'they/skills' } };
   await writeFile(join(configDir, '.skill-lock.json'), JSON.stringify({ skills }));
+}
+
+/** A repository whose server is a folder: the only one a test may check. */
+async function addCheckable() {
+  const server = join(home, 'you', 'checked.git');
+  const repo = join(home, 'empty', 'checked');
+  const git = (...args: string[]) => execFileSync('git', args);
+  git('init', '-q', '--bare', '-b', 'main', server);
+  git('init', '-q', '-b', 'main', repo);
+  const identity = ['-c', 'user.name=t', '-c', 'user.email=t@example.com'];
+  git('-C', repo, ...identity, 'commit', '-qm', 'one', '--allow-empty');
+  git('-C', repo, 'push', '-q', server, 'main');
+  git('-C', repo, 'remote', 'add', 'origin', 'host:you/checked.git');
+  // In place of `ssh`: it runs on this machine what would run on the server.
+  const ssh = join(home, 'ssh.sh').replaceAll('\\', '/');
+  const run = `cd "${home.replaceAll('\\', '/')}" || exit 1`;
+  await writeFile(ssh, `for last; do :; done\n${run}\nexec /bin/sh -c "$last"\n`);
+  await writeFile(join(home, '.gitconfig'), `[core]\n  sshCommand = /bin/sh "${ssh}"\n`);
 }
 
 /** A PATH with nothing but git, so that the command cannot open a real browser. */
@@ -117,6 +137,7 @@ test.beforeAll(async () => {
   await addSkill('review', `Review a change. ${'A long description. '.repeat(30)}`);
   await addSkill(`unbroken-${'x'.repeat(80)}`, 'A very long name');
   await addOrigins();
+  await addCheckable();
   await symlink(
     join(configDir, 'nowhere'),
     join(configDir, 'skills', 'gone'),
@@ -209,7 +230,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.goto(url);
     await expect(page.getByRole('heading', { name: 'review' })).toBeVisible();
 
-    for (const summary of await page.locator('.card summary, .folders summary').all())
+    for (const summary of await page
+      .locator('.card summary:visible, .folders summary')
+      .all())
       await summary.click();
     const { violations } = await new AxeBuilder({ page }).analyze();
 
@@ -223,14 +246,18 @@ for (const width of [360, 1280]) {
     await page.goto(url);
     await expect(page.getByRole('heading', { name: 'review' })).toBeVisible();
 
-    for (const summary of await page.locator('.card summary, .folders summary').all())
+    for (const summary of await page
+      .locator('.card summary:visible, .folders summary')
+      .all())
       await summary.click();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
     );
     expect(overflow).toBeLessThanOrEqual(0);
 
-    for (const target of await page.locator('button, input, select, summary').all()) {
+    for (const target of await page
+      .locator('button:visible, input:visible, select, summary:visible')
+      .all()) {
       const box = await target.boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(44);
       expect(box?.width).toBeGreaterThanOrEqual(44);
@@ -243,6 +270,8 @@ test('works with the keyboard, showing the focus', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'review' })).toBeVisible();
 
   for (const control of [
+    page.getByRole('link', { name: 'Skills', exact: true }),
+    page.getByRole('link', { name: 'Repositories' }),
     page.getByRole('button', { name: 'Refresh' }),
     page.getByRole('searchbox'),
     page.getByRole('combobox', { name: 'Scope' }),
@@ -378,4 +407,65 @@ test('the detail only scrolls tables and code sideways at 360px', async ({ page 
 
   const back = await page.getByRole('link', { name: 'Back to skills' }).boundingBox();
   expect(back?.height).toBeGreaterThanOrEqual(44);
+});
+
+test('lists the repositories and checks one only when asked', async ({ page }) => {
+  await page.goto(url);
+  await page.getByRole('link', { name: 'Repositories' }).click();
+  const card = (name: string) =>
+    page.getByRole('listitem').filter({ has: page.getByRole('heading', { name }) });
+
+  await expect(card('you/skills')).toContainText('No uncommitted changes');
+  await expect(card('you/checked')).not.toContainText('checked at');
+
+  await page.getByRole('button', { name: 'Check you/checked' }).click();
+  await expect(card('you/checked')).toContainText('Up to date · checked at');
+  await expect(page.getByRole('status', { name: 'Checks' })).toHaveText(
+    'you/checked: Up to date',
+  );
+
+  await card('you/skills').locator('summary').click();
+  await expect(card('you/skills')).toContainText('not installed · spare');
+  const spare = card('you/skills').getByRole('link', { name: 'spare' });
+  await spare.click();
+  await expect(page.locator('.document')).toContainText('Not installed yet');
+  await page.getByRole('link', { name: 'Back to repositories' }).click();
+  await expect(spare).toBeFocused();
+  await expect(card('you/checked')).toContainText('Up to date');
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`repositories have no accessibility violations in ${colorScheme} mode`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto(`${url}/repositories`);
+    await page.getByRole('button', { name: 'Check you/checked' }).click();
+    await expect(page.getByText(/checked at/)).toBeVisible();
+    for (const summary of await page.locator('.card summary:visible').all())
+      await summary.click();
+
+    const { violations } = await new AxeBuilder({ page }).analyze();
+
+    expect(violations).toEqual([]);
+  });
+}
+
+test('repositories fit 360px with targets of at least 44px', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(`${url}/repositories`);
+  await expect(page.getByRole('heading', { name: 'you/checked' })).toBeVisible();
+  for (const summary of await page.locator('.card summary:visible').all())
+    await summary.click();
+
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+  const targets = 'button:visible, summary:visible, nav a, .card a:visible';
+  for (const target of await page.locator(targets).all()) {
+    const box = await target.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+  }
 });

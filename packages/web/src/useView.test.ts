@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 import { renderHook, waitFor } from '@testing-library/react';
 import { expect, it } from 'vitest';
-import { useSkillId } from './useSkillId';
+import { useView } from './useView';
 
 it('stays on the list until it has said so, even if it renders in between', async () => {
   window.location.hash = 'key';
   // What was shown each time the hook said the list was being left.
   const shown: string[] = [];
   const { result, rerender } = renderHook(() => {
-    const id: string = useSkillId(() => shown.push(id));
-    return id;
+    const view: string = useView((from) => shown.push(from));
+    return view;
   });
   await new Promise((done) => setTimeout(done));
 

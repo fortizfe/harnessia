@@ -257,6 +257,27 @@ a {
   color: var(--accent);
 }
 
+nav {
+  display: flex;
+  gap: 0.25rem;
+}
+
+nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border-radius: 0.75rem;
+  text-decoration: none;
+}
+
+/* Not by colour alone. */
+nav a[aria-current] {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--muted);
+  font-weight: 600;
+}
+
 .card h2 a,
 .back {
   display: inline-flex;
@@ -374,6 +395,54 @@ dd {
 }
 
 .detail .problem {
+  color: var(--warning);
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.title h2,
+.title h3 {
+  min-width: 0;
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.repositories {
+  display: grid;
+  gap: 1rem;
+  max-width: 48rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.75rem;
+  margin: 0.75rem 0 0;
+  font-size: 0.875rem;
+}
+
+.card ul a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+.check {
+  margin: 0.5rem 0 0;
+  font-weight: 600;
+}
+
+.attention {
   color: var(--warning);
 }
 

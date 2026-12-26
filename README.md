@@ -4,8 +4,8 @@ See which AI harness is set up on your machine.
 
 **Work in progress.** Today Harnessia shows your Claude Code skills in a local web panel
 or as JSON, with the origin and version of each one: personal, from your projects, from
-plugins and synced from claude.ai. You can open a skill and read it. Repositories are
-coming next. It is not published on npm yet.
+plugins and synced from claude.ai. You can open a skill and read it, see your
+repositories and check whether they have updates. It is not published on npm yet.
 
 ![The Harnessia panel listing six sample skills with their scope, origin and version](docs/panel.png)
 
@@ -47,6 +47,36 @@ A skill is content you may not have written, so Harnessia only shows it:
 - Images are never loaded. You see their description instead.
 - Only `http` and `https` links work, and they open in another tab. Other links, such as
   relative ones, appear as plain text.
+
+## Repositories and updates
+
+Open **Repositories** to see every Git repository in your search folders, and those that
+hold one of your skills: branch, last commit, remote, uncommitted changes and the skills
+it has, also the ones you have not installed.
+
+![The repositories view, with one repository up to date and another with updates](docs/repositories.png)
+
+**Check** asks the remote for the last commit of your branch (`git ls-remote`), and
+**Check all** does it for every repository, four at a time. Nothing is downloaded and your
+repository is not touched.
+
+| Result             | What it means                                                                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Up to date         | Your branch already has the last commit of the remote, even if you have commits to push.                                             |
+| Updates available  | The remote has a commit that your branch does not have.                                                                              |
+| Not reachable      | Git could not connect or the credentials were not enough, or it took more than 20 seconds.                                           |
+| Cannot be compared | There is no remote, no branch checked out or no commit, the remote does not have the branch, or its address is not `https` or `ssh`. |
+
+### What uses the network
+
+Only **Check** and **Check all**. Git uses the credentials you already have and never asks
+for one: if they are not enough, the repository is not reachable. Git runs outside your
+repository, so only your own Git settings count. Settings that a repository keeps for its
+own connections, such as `core.sshCommand` or a credential helper, are ignored. So are the
+settings you apply by folder with `includeIf`: if `git pull` works in a repository and
+**Check** does not, this may be why. `GIT_SSH`, `GIT_SSH_COMMAND` and `GIT_SSL_CAINFO` are
+honoured. If you use
+an `ssh` program other than OpenSSH, it may not work.
 
 ## Which skills it finds
 
@@ -131,7 +161,26 @@ If the skill uses Git LFS, _modified_ can appear without real changes.
     }
   ],
   "warnings": [],
-  "folders": [{ "path": "/home/you/code" }]
+  "folders": [{ "path": "/home/you/code" }],
+  "repositories": [
+    {
+      "id": "8c1d4e2f9a7b3c05",
+      "name": "you/my-skills",
+      "path": "/home/you/code/my-skills",
+      "url": "https://github.com/you/my-skills.git",
+      "state": {
+        "branch": "main",
+        "commit": {
+          "id": "89eaee4d0f2f4dbb9a1c0e6f3b7a5d2c8e9f1a34",
+          "date": "2026-12-25T10:00:00+01:00",
+          "subject": "Group the commits by type"
+        },
+        "modified": false
+      },
+      "skills": ["3f2a9c1b7d8e4f60"]
+    }
+  ],
+  "availableSkills": []
 }
 ```
 
@@ -141,6 +190,11 @@ does. A skill linked more than once appears once, with every
 installation. `origin.kind` is `repository`, `declared` or `unknown`, and `version.source`
 is `metadata`, `plugin`, `commit` or `hash`. An installation from a project has `project`,
 and one from a plugin has `plugin`. There is no `version` when the files cannot be read.
+
+`availableSkills` are the skills that a repository has and you have not installed, with no
+`installations`. A repository has no `state` when Git cannot read it, and no
+`state.modified` when Git could not look at its changes in time. `--json` never uses
+the network.
 
 Problems never stop the scan. They are listed under `warnings`:
 
@@ -164,8 +218,8 @@ Problems never stop the scan. They are listed under `warnings`:
 - It never runs anything found in a skill, nor the hooks, filters or other commands that a
   repository sets up.
 - It never shows passwords or tokens kept in the address of a remote.
-- It never uses the network beyond your own machine, and sends no telemetry. The panel
-  only listens on `127.0.0.1`, refuses requests from other sites and needs the access key
+- It never uses the network beyond your own machine unless you press **Check**, and sends
+  no telemetry. The panel only listens on `127.0.0.1`, refuses requests from other sites and needs the access key
   to show your skills.
 
 ## License
