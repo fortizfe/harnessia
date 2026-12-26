@@ -3,6 +3,7 @@ import { type RefObject, useLayoutEffect, useRef } from 'react';
 import { sessionKey } from './api';
 import { CheckStatus } from './CheckStatus';
 import { RepositoryFacts } from './RepositoryFacts';
+import { Timeline } from './Timeline';
 import type { Check } from './useChecks';
 
 interface Props {
@@ -14,12 +15,26 @@ interface Props {
   check?: Check;
   onCheck: (repository: Repository) => void;
   title: RefObject<HTMLHeadingElement | null>;
+  scannedAt: string;
 }
 
 export function RepositoryDetail(props: Props) {
-  const { repository, skills, gitMissing, check, onCheck, title } = props;
+  const { repository, skills, gitMissing, check, onCheck, title, scannedAt } = props;
   const article = useRef<HTMLElement>(null);
   const id = repository?.id;
+  const dated = skills.flatMap(({ id, name, version }) =>
+    // Other versions have no date.
+    version?.date
+      ? {
+          id,
+          name,
+          date: version.date,
+          href: `#${sessionKey()}/${id}`,
+          facts: version.modified ? ['Uncommitted changes'] : [],
+          modified: version.modified,
+        }
+      : [],
+  );
 
   // Another repository starts at the top.
   useLayoutEffect(() => {
@@ -53,6 +68,7 @@ export function RepositoryDetail(props: Props) {
           )}
           <RepositoryFacts repository={repository} />
           <h4>{describeCount(skills.length)}</h4>
+          {dated.length > 0 && <Timeline items={dated} now={scannedAt} />}
           {skills.length > 0 && (
             <ul className="skills">
               {skills.map((skill) => (

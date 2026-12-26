@@ -466,6 +466,28 @@ test('moves the rows when filtering, and can change its mind halfway', async ({
   await expect(row(page, 'you/skills')).toHaveCSS('opacity', '1');
 });
 
+test('filters by the age of the last commit and opens a dot', async ({ page }) => {
+  await page.goto(url);
+  const timeline = page.getByRole('region', { name: 'Last commit' });
+  const dots = timeline.locator('.place');
+  await expect(dots).toHaveCount(2);
+
+  await timeline.getByRole('button', { name: '0 Older' }).click();
+  await expect(page.getByText('No repositories match these filters')).toBeVisible();
+  await expect(dots.first()).toHaveCSS('opacity', '0.2');
+  await timeline.getByRole('button', { name: '2 Past week' }).press('Enter');
+  await expect(row(page, 'you/skills')).toBeVisible();
+
+  // Both are of today: one is above the other, never over it.
+  for (const i of [0, 1]) {
+    await dots.nth(i).hover();
+    const shown = await page.locator('.tooltip strong').textContent();
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(page.getByRole('article', { name: shown ?? '' })).toBeVisible();
+  }
+});
+
 test('the open repository never covers the header', async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 260 });
   await page.goto(url);
@@ -483,7 +505,7 @@ test('filters without moving anything when reduced motion is asked for', async (
   await page.goto(url);
   await page.getByRole('button', { name: /Needs attention/ }).click();
 
-  await expect(page.getByText('No repositories match this filter')).toBeVisible();
+  await expect(page.getByText('No repositories match these filters')).toBeVisible();
   const running = () => document.getAnimations().length;
   expect(await page.evaluate(running)).toBe(0);
   await page.getByRole('button', { name: /Needs attention/ }).click();
@@ -501,6 +523,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Check you/checked' }).click();
     await expect(page.getByText(/checked at/)).toBeVisible();
     await row(page, 'you/skills').click();
+    await page.getByRole('button', { name: 'Past month' }).click();
+    // Colours in the middle of a transition are not the ones to judge.
+    await page.waitForFunction(() => document.getAnimations().length === 0);
 
     const { violations } = await new AxeBuilder({ page }).analyze();
 
@@ -538,7 +563,9 @@ async function expectToFit(page: Page) {
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
-  const targets = 'button:visible, summary:visible, nav a:visible, .explorer a:visible';
+  // The dots are smaller, and the list next to them has the same links.
+  const targets =
+    'button:visible, summary:visible, nav a:visible, .explorer a:not(.place):visible';
   for (const target of await page.locator(targets).all()) {
     const box = await target.boundingBox();
     expect(box?.height).toBeGreaterThanOrEqual(44);

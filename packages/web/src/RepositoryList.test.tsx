@@ -63,6 +63,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -134,7 +135,7 @@ describe('list of repositories', () => {
     report = { ...report, repositories: [repository('alpha')] };
     await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     await waitFor(() =>
-      expect(shown.textContent).toBe('No repositories match this filter'),
+      expect(shown.textContent).toBe('No repositories match these filters'),
     );
   });
 
@@ -160,6 +161,114 @@ describe('list of repositories', () => {
     expect(await headline()).toBe('1 repository');
     expect(screen.getByRole('note').textContent).toContain('Git is not installed.');
     expect(screen.queryByRole('button', { name: /Check|attention/ })).toBeNull();
+  });
+});
+
+describe('timeline of last commits', () => {
+  const zones = async () =>
+    within(await screen.findByRole('region', { name: 'Last commit' }))
+      .getAllByRole('button')
+      .map((zone) => zone.textContent);
+
+  beforeEach(() => {
+    report.repositories = [
+      repository('new', committed('2026-12-25T12:00:00Z')),
+      repository('month', committed('2026-12-01T12:00:00Z', true)),
+      repository('old', committed('2024-01-01T12:00:00Z', true)),
+      repository('none', { state: { modified: false } }),
+    ];
+  });
+
+  it('counts the repositories of each zone, but not those without commits', async () => {
+    render(<App />);
+    expect(await zones()).toEqual([
+      '1 Past week',
+      '1 Past month',
+      '0 Past year',
+      '1 Older',
+    ]);
+  });
+
+  it('filters by zone, together with the other filter, and back', async () => {
+    render(<App />);
+    const older = await button('1 Older');
+    await userEvent.click(older);
+    expect(older.getAttribute('aria-pressed')).toBe('true');
+    expect(await names()).toEqual(['old']);
+
+    await userEvent.click(await button('1 Past month'));
+    expect(older.getAttribute('aria-pressed')).toBe('false');
+    expect(await names()).toEqual(['month']);
+
+    await userEvent.click(await button('1 Past week'));
+    await userEvent.click(await button('Needs attention (2)'));
+    expect(screen.getByText('No repositories match these filters')).toBeDefined();
+
+    await userEvent.click(await button('1 Past week'));
+    expect(await names()).toEqual(['month', 'old']);
+  });
+
+  it('gives a dot to each one, that opens it and says what it is', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
+    const { container } = render(<App />);
+    await zones();
+    const dots = [...container.querySelectorAll('.plot a')];
+    expect(dots).toHaveLength(3);
+    await userEvent.click(await button('1 Older'));
+    expect(dots.map((dot) => dot.hasAttribute('data-dimmed'))).toEqual([
+      true,
+      true,
+      false,
+    ]);
+
+    await userEvent.hover(dots[1] as Element);
+    const text = 'month25 days ago · Uncommitted changes';
+    expect(container.querySelector('.tooltip')?.textContent).toBe(text);
+    await userEvent.keyboard('{Escape}');
+    expect(container.querySelector('.tooltip')).toBeNull();
+
+    await userEvent.click(dots[1] as Element);
+    expect(await detail('month')).toBeDefined();
+  });
+
+  it('does not keep a filter that can no longer be removed', async () => {
+    render(<App />);
+    await userEvent.click(await button('1 Older'));
+    await userEvent.click(await button('Needs attention (2)'));
+    expect(await names()).toEqual(['old']);
+
+    report = {
+      ...report,
+      repositories: [repository('old', { state: undefined })],
+      warnings: [{ kind: 'git-missing', paths: [], message: 'Git is not installed.' }],
+    };
+    await userEvent.click(await button('Refresh'));
+
+    await screen.findByRole('note');
+    expect(await names()).toEqual(['old']);
+  });
+
+  it('is not there when no repository has commits', async () => {
+    report.repositories = [repository('none', { state: { modified: false } })];
+    render(<App />);
+    await row('none');
+    expect(screen.queryByRole('region', { name: 'Last commit' })).toBeNull();
+  });
+
+  it('shows when the skills of a repository changed, if git knows', async () => {
+    const version = { value: 'x', source: 'commit' as const };
+    report.availableSkills = [
+      { ...spare, version: { ...version, date: '2026-12-24T12:00:00Z' } },
+      { ...spare, id: 'b', name: 'b', version: { value: 'y', source: 'hash' } },
+    ];
+    report.repositories = [
+      repository('alpha', { skills: ['spare', 'b'] }),
+      repository('beta', { skills: ['b'] }),
+    ];
+    render(<App />);
+
+    expect((await open('alpha')).getByText('Past week').textContent).toBe('1 Past week');
+    expect((await open('beta')).queryByText('Past week')).toBeNull();
   });
 });
 
