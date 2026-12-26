@@ -118,6 +118,24 @@ dependencies:
   expect(JSON.stringify(result.base)).not.toContain('--url');
 });
 
+it('never shows the credentials of an address, even if it does not know its form', async () => {
+  const secrets = ['https://u:SECRET@h.com/a b', 'ftp://SECRET@h/x', 'u:SEC@SECRET@x'];
+  await write(
+    'apm.yml',
+    JSON.stringify({
+      dependencies: {
+        apm: [...secrets, { git: 'ftp://h/x?token=SECRET' }, 'review@market'],
+        mcp: secrets,
+      },
+    }),
+  );
+
+  const parts = await listBaseParts(root);
+
+  expect(JSON.stringify(parts)).not.toContain('SECRET');
+  expect(parts.map(({ name }) => name)).toContain('review@market');
+});
+
 it('looks in the other folder of APM, and says what is not pushed', async () => {
   await write('.apm/skills/one/SKILL.md', 'one');
   publish();

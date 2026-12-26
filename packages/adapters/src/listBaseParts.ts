@@ -2,6 +2,7 @@ import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { findPublished, repositoryName } from '@harnessia/core';
 import { exists } from './exists';
+import { hideCredentials } from './hideCredentials';
 import { inBatches } from './inBatches';
 import type { Part } from './Part';
 import { asFields, asText } from './readJson';
@@ -38,7 +39,9 @@ export async function listBaseParts(root: string): Promise<Part[]> {
     const found = readReference(dependency);
     if (!found) {
       const { git, path } = asFields(dependency);
-      const name = asText(dependency) ?? asText(git) ?? asText(path) ?? 'Unknown';
+      const name = hideCredentials(
+        asText(dependency) ?? asText(git) ?? asText(path) ?? 'Unknown',
+      );
       const reason = 'Harnessia does not know this way to name a package.';
       return { id: `package ${name}`, kind: 'package', name, reason };
     }
@@ -56,7 +59,7 @@ export async function listBaseParts(root: string): Promise<Part[]> {
 
   const servers = asList(mcp).map((server): Part => {
     const fields = asFields(server);
-    const name = asText(server) ?? asText(fields.name) ?? '';
+    const name = hideCredentials(asText(server) ?? asText(fields.name) ?? '');
     if (fields.registry === false)
       return serverPart(name, { ...fields, type: fields.transport ?? fields.type });
     const part = { id: `server ${name}`, kind: 'server' as const, name };
