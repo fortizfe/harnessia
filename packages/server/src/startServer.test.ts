@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { type IncomingMessage, type OutgoingHttpHeaders, request } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -336,5 +337,83 @@ describe('GET /api/skills/<id>', () => {
     await withSkill();
 
     expect((await get('/api/skills/abc', {}, 'POST')).status).toBe(405);
+  });
+});
+
+describe('repositories', () => {
+  const repository = (path: string) => ({
+    id: 'abc',
+    name: 'r',
+    path,
+    skills: ['spare'],
+  });
+  const spare = (realPath: string) => ({
+    id: 'spare',
+    name: 'spare',
+    summary: '',
+    realPath,
+    installations: [],
+    origin: { kind: 'unknown' as const },
+  });
+  const withRepository = (path = join(assetsDir, 'repo')) =>
+    start(async () => ({
+      ...result,
+      repositories: [repository(path)],
+      availableSkills: [spare(join(assetsDir, 'spare'))],
+    }));
+
+  beforeAll(async () => {
+    execFileSync('git', ['init', '-q', join(assetsDir, 'repo')]);
+    await mkdir(join(assetsDir, 'spare'));
+    await writeFile(join(assetsDir, 'spare', 'SKILL.md'), 'Spare');
+  });
+
+  it('checks a repository of the scan when asked', async () => {
+    await withRepository();
+
+    const reply = await get('/api/repositories/abc/check', {}, 'POST');
+
+    expect(reply.status).toBe(200);
+    expect(JSON.parse(reply.body)).toMatchObject({ status: 'not-comparable' });
+  });
+
+  it('serves the document of a skill that is not installed', async () => {
+    await withRepository();
+
+    expect(JSON.parse((await get('/api/skills/spare')).body)).toMatchObject({
+      body: 'Spare',
+    });
+  });
+
+  it.each([
+    ['no session key', { 'x-harnessia-token': 'no' }, 'POST', 401],
+    ['another origin', { origin: 'http://evil.example' }, 'POST', 403],
+    ['a GET, which must not use the network', {}, 'GET', 405],
+  ])('refuses %s', async (_, headers, method, status) => {
+    await withRepository();
+
+    const reply = await get('/api/repositories/abc/check', headers, method);
+
+    expect(reply.status).toBe(status);
+  });
+
+  it('finds no repository it did not scan', async () => {
+    await withRepository();
+
+    for (const id of ['nope', '..%2fabc']) {
+      const reply = await get(`/api/repositories/${id}/check`, {}, 'POST');
+      expect(reply.status).toBe(404);
+    }
+  });
+
+  it('says when git cannot read it, without details', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await withRepository(join(assetsDir, 'nowhere'));
+
+    const reply = await get('/api/repositories/abc/check', {}, 'POST');
+
+    expect(reply.status).toBe(500);
+    expect(reply.body).not.toContain('nowhere');
+    vi.mocked(console.error).mockRestore();
   });
 });
