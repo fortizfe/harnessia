@@ -1,9 +1,7 @@
 import { join } from 'node:path';
 import type { AgentAdapter, HookSet, LoadedState, SkillState } from '@harnessia/core';
+import { isState } from './isState';
 import { readSettings, type Settings } from './readSettings';
-
-const STATES = new Set<unknown>(['on', 'name-only', 'user-invocable-only', 'off']);
-const isState = (value: unknown): value is SkillState => STATES.has(value);
 
 /**
  * What the settings of Claude Code say about the skills in a repository. The settings

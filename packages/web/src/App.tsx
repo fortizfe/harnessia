@@ -98,6 +98,7 @@ export function App() {
             <div hidden={place !== ''}>
               <RepositoryList
                 report={report}
+                onRescan={rescan}
                 open={/^repo\/(.+)/.exec(list.current)?.[1]}
               />
             </div>

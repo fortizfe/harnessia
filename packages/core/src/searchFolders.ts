@@ -1,14 +1,14 @@
-import { mkdir, readFile, realpath, rename, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, realpath, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, join } from 'node:path';
 import { isInside } from './isInside';
 import type { SearchFolder, Warning } from './model';
+import { writeSafely } from './writeSafely';
 
 // biome-ignore format: one line reads better
 const USUAL = ['Repositories', 'Projects', 'Developer', 'dev', 'code', 'src', 'git', 'workspace'];
 
 /**
- * The folders to look for projects in. `file` is the configuration of Harnessia, the only
- * file it ever writes.
+ * The folders to look for projects in. `file` is the configuration of Harnessia.
  */
 export function createSearchFolders(options: {
   home: string;
@@ -94,12 +94,7 @@ export function createSearchFolders(options: {
 
   async function save(folders: string[]) {
     await mkdir(dirname(file), { recursive: true });
-    // Renaming replaces the file at once: a crash never leaves half of it.
-    const temporary = `${file}.${process.pid}.tmp`;
-    await writeFile(temporary, `${JSON.stringify({ folders }, null, 2)}\n`, {
-      mode: 0o600,
-    });
-    await rename(temporary, file);
+    await writeSafely(file, `${JSON.stringify({ folders }, null, 2)}\n`);
   }
 
   return {

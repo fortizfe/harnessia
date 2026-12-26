@@ -17,9 +17,10 @@ interface Props {
   report: ScanReport;
   /** Id of the repository the address asks for. */
   open?: string;
+  onRescan: () => Promise<void>;
 }
 
-export function RepositoryList({ report, open }: Props) {
+export function RepositoryList({ report, open, onRescan }: Props) {
   const { checkOf, check, checkAll, checkingAll, announcement } = useChecks();
   const [onlyAttention, setOnlyAttention] = useState(false);
   const [zone, setZone] = useState<number>();
@@ -187,6 +188,7 @@ export function RepositoryList({ report, open }: Props) {
               onCheck={check}
               title={title}
               scannedAt={report.scannedAt}
+              onRescan={onRescan}
             />
           )}
         </div>

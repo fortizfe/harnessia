@@ -1,6 +1,6 @@
 import type { StepResult, Warning } from '@harnessia/core';
-import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useState } from 'react';
+import { Modal } from './Modal';
 import { runPluginUpdate } from './runPluginUpdate';
 import { UpdateSteps } from './UpdateSteps';
 
@@ -19,13 +19,7 @@ export function UpdateDialog({ plugin, warnings, onRescan, onClose }: Props) {
   const [phase, setPhase] = useState<'ask' | 'running' | 'done'>('ask');
   const [results, setResults] = useState<StepResult[]>([]);
   const [error, setError] = useState<string>();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const title = useRef<HTMLHeadingElement>(null);
   const current = warnings.find((one) => one.plugin?.name === plugin.name)?.plugin;
-
-  useEffect(() => dialog.current?.showModal(), []);
-  // The buttons of the phase before are gone, and the focus would go with them.
-  useEffect(() => title.current?.focus(), [phase]);
 
   if (!update) return null;
   const { steps } = update;
@@ -44,20 +38,39 @@ export function UpdateDialog({ plugin, warnings, onRescan, onClose }: Props) {
     setPhase('ask');
   }
 
-  const close = () => dialog.current?.close();
-  // Outside of the view: it stays there if the browser goes to another one.
-  return createPortal(
-    <dialog
-      ref={dialog}
-      aria-labelledby="update-title"
+  return (
+    <Modal
+      title={`Update ${plugin.name}`}
+      phase={phase}
+      isBusy={phase === 'running'}
       onClose={onClose}
-      onCancel={(event) => {
-        if (phase === 'running') event.preventDefault();
-      }}
+      actions={(close) => (
+        <>
+          {phase === 'ask' && (
+            <>
+              <button type="button" className="toggle" onClick={close}>
+                Cancel
+              </button>
+              <button type="button" onClick={() => start(update)}>
+                Update
+              </button>
+            </>
+          )}
+          {phase === 'done' && (
+            <>
+              {current?.update && (
+                <button type="button" className="toggle" onClick={review}>
+                  Review and try again
+                </button>
+              )}
+              <button type="button" onClick={close}>
+                Close
+              </button>
+            </>
+          )}
+        </>
+      )}
     >
-      <h2 id="update-title" ref={title} tabIndex={-1}>
-        Update {plugin.name}
-      </h2>
       <p>
         {phase === 'ask'
           ? 'Harnessia will run these commands of Claude Code, in this order. They use the network and change your Claude Code plugins.'
@@ -73,32 +86,7 @@ export function UpdateDialog({ plugin, warnings, onRescan, onClose }: Props) {
       {phase === 'done' && results.slice(1).some(({ ok }) => ok) && (
         <p>Restart Claude Code to use what was updated.</p>
       )}
-      <div className="actions">
-        {phase === 'ask' && (
-          <>
-            <button type="button" className="toggle" onClick={close}>
-              Cancel
-            </button>
-            <button type="button" onClick={() => start(update)}>
-              Update
-            </button>
-          </>
-        )}
-        {phase === 'done' && (
-          <>
-            {current?.update && (
-              <button type="button" className="toggle" onClick={review}>
-                Review and try again
-              </button>
-            )}
-            <button type="button" onClick={close}>
-              Close
-            </button>
-          </>
-        )}
-      </div>
-    </dialog>,
-    document.body,
+    </Modal>
   );
 }
 

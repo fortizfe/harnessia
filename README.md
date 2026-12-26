@@ -107,6 +107,21 @@ settings you apply by folder with `includeIf`: if `git pull` works in a reposito
 honoured. If you use
 an `ssh` program other than OpenSSH, it may not work.
 
+## Turning a skill on or off
+
+In **What each agent loads here**, each personal or project skill of Claude Code has a
+button to turn it off, or on again, in that repository. Your other projects do not change.
+
+Before writing, Harnessia shows you the file, what it says now and what it will say. It
+only changes the entry of that skill in `skillOverrides`, in the
+`.claude/settings.local.json` of the repository, and you can undo it. The settings know
+skills by name, so skills with the same name change together. If git does not ignore the
+file, Harnessia gives you the line for `.gitignore`.
+
+It does not write if the file is damaged, if it changed since you reviewed it, or if it is a
+link that leads out of the repository. The skills of a plugin cannot be turned off one by
+one, and those synced from claude.ai are managed there.
+
 ## Skills
 
 Open **Skills** to see how many of your skills come from your repositories, and which
@@ -352,9 +367,11 @@ Problems never stop the scan. They are listed under `warnings`:
 
 ## What Harnessia never does
 
-- It never writes to your skills, repositories or agent settings. The only file it writes is
-  its own list of search folders. The one thing it can change is the version of a plugin,
-  through Claude Code itself and [only when you confirm it](#a-plugin-in-several-versions).
+- It never writes to your skills, repositories or agent settings, with two exceptions, each
+  only when you confirm it: it updates a plugin
+  [through Claude Code itself](#a-plugin-in-several-versions), and it
+  [turns a skill on or off](#turning-a-skill-on-or-off) in your own settings of one
+  repository. The only other file it writes is its own list of search folders.
 - It never runs anything found in a skill, nor the hooks, MCP servers, filters or other
   commands that a repository or a plugin sets up. It never shows those commands either.
 - It never shows passwords or tokens kept in the address of a remote.

@@ -29,13 +29,22 @@ function show(...loaded: LoadedSkill[]) {
       return [skill, { id: skill, name: `the ${name}`, content } as Skill];
     }),
   );
-  render(<LoadedSkills agents={agents} loaded={loaded} skills={skills} />);
+  render(
+    <LoadedSkills
+      repository="app"
+      agents={agents}
+      loaded={loaded}
+      skills={skills}
+      onRescan={async () => {}}
+    />,
+  );
 }
 
 const rows = async (group: RegExp) => {
   await userEvent.click(screen.getByText(group));
   const [, ...body] = screen.getAllByRole('row');
-  return body.map(({ textContent }) => textContent);
+  // Without the buttons, which have their own tests.
+  return body.map(({ textContent }) => textContent?.replace(/Turn off the \w/g, ''));
 };
 
 it('groups the skills by scope, with the total', async () => {
@@ -65,7 +74,7 @@ it.each([
   async (state, decidedBy, label) => {
     show(one('a', { state, decidedBy }));
     await userEvent.click(screen.getByText(/^Personal/));
-    expect(screen.getByRole('cell').textContent).toBe(label);
+    expect(screen.getByRole('cell').firstChild?.textContent).toBe(label);
   },
 );
 

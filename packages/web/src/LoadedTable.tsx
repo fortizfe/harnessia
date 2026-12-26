@@ -13,10 +13,15 @@ interface Props {
     /** Another skill has its name, but not its content. */
     differs: boolean;
   }[];
+  onToggle: (loaded: LoadedSkill) => void;
 }
 
+/** Only the settings of some agents are known, and they do not rule plugins. */
+const canToggle = ({ scope, state, decidedBy }: LoadedSkill) =>
+  (scope === 'personal' || scope === 'project') && Boolean(state ?? decidedBy);
+
 /** Which agents have each skill. */
-export function LoadedTable({ label, agents, rows }: Props) {
+export function LoadedTable({ label, agents, rows, onToggle }: Props) {
   return (
     <div className="loaded">
       <table aria-label={label}>
@@ -52,7 +57,19 @@ export function LoadedTable({ label, agents, rows }: Props) {
                   return (
                     <td key={id}>
                       {one ? (
-                        describeState(one)
+                        <>
+                          {describeState(one)}
+                          {canToggle(one) && (
+                            <button
+                              type="button"
+                              className="toggle"
+                              onClick={() => onToggle(one)}
+                            >
+                              Turn {one.state === 'off' ? 'on' : 'off'}{' '}
+                              <span className="visually-hidden">{name}</span>
+                            </button>
+                          )}
+                        </>
                       ) : (
                         <>
                           <span aria-hidden="true">–</span>
