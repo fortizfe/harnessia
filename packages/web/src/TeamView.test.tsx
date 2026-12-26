@@ -165,10 +165,14 @@ describe('the map', () => {
     report.base = {
       ...chosen,
       projects: [
-        { repository: 'other', parts: same, extras: 2 },
+        { repository: 'other', parts: same, updates: [], extras: 2 },
         {
           repository: 'app',
           extras: 0,
+          updates: [
+            { id: 'server c', kind: 'server', name: 'docs' },
+            { id: 'skill a', kind: 'skill', name: 'review', reason: 'By hand.' },
+          ],
           parts: [
             {
               part: 'skill a',
@@ -182,6 +186,7 @@ describe('the map', () => {
           repository: 'local',
           problem: 'It has no apm.lock.yaml.',
           parts: [],
+          updates: [],
           extras: 0,
         },
       ],
@@ -225,6 +230,65 @@ describe('the map', () => {
 
     expect(within(await table()).getAllByRole('row')).toHaveLength(3);
     expect(screen.queryByRole('rowheader', { name: /you\/other/ })).toBeNull();
+  });
+
+  it('brings a repository up to date, but not what was changed by hand', async () => {
+    // jsdom does not have them.
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+      this.dispatchEvent(new Event('close'));
+    };
+    const files = [
+      { path: '.mcp.json', state: 'changed' },
+      { path: 'old.md', state: 'removed' },
+    ];
+    const sent: unknown[] = [];
+    const others = globalThis.fetch;
+    vi.stubGlobal('fetch', async (url: string, options: RequestInit) => {
+      if (url === '/api/base/projects/app/update') {
+        sent.push(JSON.parse(String(options.body)));
+        return Response.json({ id: 'x', steps: [{ command: ['apm'] }], files });
+      }
+      if (url !== '/api/starts/x') return others(url, options);
+      const base = report.base as Base;
+      const projects = base.projects.map((one) =>
+        one.repository === 'app' ? { ...one, parts: same, updates: [] } : one,
+      );
+      report = { ...report, base: { ...base, projects } };
+      return new Response('{"ok":true,"message":"Done","files":["old.md"]}\n');
+    });
+    render(<App />);
+    await table();
+    expect(screen.queryByRole('button', { name: /up to date you\/other/ })).toBeNull();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Bring up to date you/app' }),
+    );
+    const name = 'Bring you/app up to date';
+    const dialog = within(screen.getByRole('dialog', { name }));
+
+    const box = (label: RegExp) =>
+      dialog.getByRole<HTMLInputElement>('checkbox', { name: label });
+    expect(box(/docs/).checked).toBe(true);
+    expect(box(/review.*By hand/).disabled).toBe(true);
+    expect(dialog.getByRole('region', { name: 'Changed by hand' }).textContent).toMatch(
+      /restore them with Git.*x\/SKILL\.md/,
+    );
+    await userEvent.click(dialog.getByRole('button', { name: 'Download and review' }));
+    expect(await dialog.findByText('Goes away')).toBeDefined();
+    expect(sent).toEqual([{ parts: ['server c'] }]);
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Install' }));
+    const status = dialog.getByRole('status');
+    await waitFor(() => expect(status.textContent).toBe('you/app has changed'));
+    expect(dialog.getByText('old.md')).toBeDefined();
+    expect(dialog.queryByText('.mcp.json')).toBeNull();
+    // It is up to date: there is no button to go back to.
+    await userEvent.click(dialog.getByRole('button', { name: 'Close' }));
+    const title = screen.getByRole('heading', { name: /^2 of 3 repositories/ });
+    expect(document.activeElement).toBe(title);
   });
 
   it('leaves a repository out, and in again', async () => {

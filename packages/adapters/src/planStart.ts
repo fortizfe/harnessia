@@ -1,5 +1,6 @@
 import type { UpdateStep } from '@harnessia/core';
 import type { Part } from './Part';
+import { planInstall } from './planInstall';
 
 /** How APM calls the agents of Harnessia. */
 const TARGETS: Record<string, string> = {
@@ -10,7 +11,7 @@ const TARGETS: Record<string, string> = {
   cursor: 'cursor',
 };
 
-/** The commands that install some parts for some agents. Never `--force`. */
+/** The commands that start a repository with some parts, for some agents. */
 export function planStart(
   parts: Part[],
   agents: string[],
@@ -21,16 +22,9 @@ export function planStart(
   );
   if (targets.length === 0) return undefined;
   const target = ['--target', targets.join(',')];
-  const references = parts.flatMap(({ reference }) => reference ?? []);
-  const servers = parts.flatMap(({ server }) => (server ? [server] : []));
-  if (references.length + servers.length === 0) return undefined;
-
-  const install = ['apm', 'install', ...target];
-  return [
-    // A server needs the `apm.yml` that the packages create.
-    references.length > 0
-      ? { command: [...install, ...references], folder }
-      : { command: ['apm', 'init', '--yes', ...target], folder },
-    ...servers.map((server) => ({ command: [...install, ...server], folder })),
-  ];
+  const steps = planInstall(parts, folder, target);
+  // A server needs the `apm.yml` that the packages create.
+  return parts.some(({ reference }) => reference) || steps.length === 0
+    ? steps
+    : [{ command: ['apm', 'init', '--yes', ...target], folder }, ...steps];
 }

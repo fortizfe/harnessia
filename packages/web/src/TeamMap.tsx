@@ -1,8 +1,9 @@
-import type { Base, Repository } from '@harnessia/core';
+import type { Base, BaseProject, Repository } from '@harnessia/core';
 import { useState } from 'react';
 import { sessionKey } from './api';
 import { describePart } from './describePart';
 import { followsBase, isUpToDate } from './followsBase';
+import { RenewDialog } from './RenewDialog';
 import { request } from './request';
 
 interface Props {
@@ -15,6 +16,8 @@ interface Props {
 export function TeamMap({ base, repositories, onRescan }: Props) {
   const [onlyDifferent, setOnlyDifferent] = useState(false);
   const [status, setStatus] = useState('');
+  /** Id of the repository to bring up to date. */
+  const [updating, setUpdating] = useState<string>();
   const { projects, parts } = base;
   const byId = new Map(repositories.map((one) => [one.id, one]));
   const compared = new Set(projects.flatMap((one) => one.parts.map(({ part }) => part)));
@@ -22,6 +25,14 @@ export function TeamMap({ base, repositories, onRescan }: Props) {
   const different = projects.filter((one) => !followsBase(one));
   const shown = onlyDifferent ? different : projects;
   const following = projects.length - different.length;
+
+  const project = projects.find((one) => one.repository === updating);
+
+  function close() {
+    setUpdating(undefined);
+    // The browser gives the focus back to the button, unless it is gone.
+    if (!project || !canUpdate(project)) document.getElementById('map')?.focus();
+  }
 
   async function exclude(id: string, isExcluded: boolean) {
     setStatus('');
@@ -69,47 +80,60 @@ export function TeamMap({ base, repositories, onRescan }: Props) {
               </tr>
             </thead>
             <tbody>
-              {shown.map(({ repository: id, problem, parts: states, extras }) => (
-                <tr key={id}>
-                  <th scope="row">
-                    <a href={`#${sessionKey()}/repo/${id}`}>{byId.get(id)?.name}</a>
-                    {extras > 0 && (
-                      <span className="note">{extras} more, not of the base</span>
+              {shown.map((one) => {
+                const { repository: id, problem, parts: states, extras } = one;
+                return (
+                  <tr key={id}>
+                    <th scope="row">
+                      <a href={`#${sessionKey()}/repo/${id}`}>{byId.get(id)?.name}</a>
+                      {extras > 0 && (
+                        <span className="note">{extras} more, not of the base</span>
+                      )}
+                      {canUpdate(one) && (
+                        <button
+                          type="button"
+                          className="toggle"
+                          onClick={() => setUpdating(id)}
+                        >
+                          Bring up to date{' '}
+                          <span className="visually-hidden">{byId.get(id)?.name}</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="toggle"
+                        onClick={() => exclude(id, true)}
+                      >
+                        Leave out{' '}
+                        <span className="visually-hidden">{byId.get(id)?.name}</span>
+                      </button>
+                    </th>
+                    {problem && (
+                      <td colSpan={Math.max(columns.length, 1)}>
+                        Not comparable
+                        <span className="note">{problem}</span>
+                      </td>
                     )}
-                    <button
-                      type="button"
-                      className="toggle"
-                      onClick={() => exclude(id, true)}
-                    >
-                      Leave out{' '}
-                      <span className="visually-hidden">{byId.get(id)?.name}</span>
-                    </button>
-                  </th>
-                  {problem && (
-                    <td colSpan={Math.max(columns.length, 1)}>
-                      Not comparable
-                      <span className="note">{problem}</span>
-                    </td>
-                  )}
-                  {states.map((state) => (
-                    <td
-                      key={state.part}
-                      className={isUpToDate(state) ? 'same' : 'differs'}
-                    >
-                      {/* On a narrow screen there are no columns. */}
-                      <span className="column" aria-hidden="true">
-                        {columns.find((one) => one.id === state.part)?.name}
-                      </span>
-                      {describePart(state).map(({ label, detail }) => (
-                        <span key={label} className="state">
-                          {label}
-                          {detail && <span className="note">{detail}</span>}
+                    {states.map((state) => (
+                      <td
+                        key={state.part}
+                        className={isUpToDate(state) ? 'same' : 'differs'}
+                      >
+                        {/* On a narrow screen there are no columns. */}
+                        <span className="column" aria-hidden="true">
+                          {columns.find((one) => one.id === state.part)?.name}
                         </span>
-                      ))}
-                    </td>
-                  ))}
-                </tr>
-              ))}
+                        {describePart(state).map(({ label, detail }) => (
+                          <span key={label} className="state">
+                            {label}
+                            {detail && <span className="note">{detail}</span>}
+                          </span>
+                        ))}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -133,9 +157,22 @@ export function TeamMap({ base, repositories, onRescan }: Props) {
           </ul>
         </details>
       )}
+      {project && (
+        <RenewDialog
+          key={project.repository}
+          project={project}
+          name={byId.get(project.repository)?.name ?? ''}
+          onRescan={onRescan}
+          onClose={close}
+        />
+      )}
       <p className="count" role="status" aria-label="Map">
         {status}
       </p>
     </section>
   );
 }
+
+/** Also when there is only something to explain. */
+const canUpdate = ({ updates, parts }: BaseProject) =>
+  updates.length > 0 || parts.some(({ modified }) => modified);

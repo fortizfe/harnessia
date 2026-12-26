@@ -100,8 +100,9 @@ repository is not touched.
 
 ### What uses the network
 
-**Check**, **Check all**, [updating a plugin](#a-plugin-in-several-versions) and
-[starting a project](#starting-a-project-from-another). To check, Git uses the credentials you already have and never asks
+**Check**, **Check all**, [updating a plugin](#a-plugin-in-several-versions),
+[starting a project](#starting-a-project-from-another) and [bringing it up to
+date](#bringing-a-project-up-to-date). To check, Git uses the credentials you already have and never asks
 for one: if they are not enough, the repository is not reachable. Git runs outside your
 repository, so only your own Git settings count. Settings that a repository keeps for its
 own connections, such as `core.sshCommand` or a credential helper, are ignored. So are the
@@ -191,6 +192,24 @@ differ in their line endings are the same, as for APM. In MCP servers, the varia
 headers are not compared, and only those of Claude Code are looked for in the project.
 
 `harnessia --json` has all of this in `base`.
+
+### Bringing a project up to date
+
+**Bring up to date** is in each repository that lacks something of the base or has it out of
+date. You choose what to change, and it goes as when you [start a
+project](#starting-a-project-from-another): with your confirmation, APM downloads it to a
+temporary folder, and you see the commands and the files that would be new, change or go away.
+Nothing is written until you select **Install**.
+
+- It takes the commit of the base that you have, not a newer one. If a project has the whole
+  base installed, everything changes at once.
+- What you have changed by hand is not corrected: take the change to the base if it is good
+  for everybody, or restore the files with Git. What a project has besides the base stays.
+- It stops if a file that would change has changes that are not committed, as Git could not give
+  them back. If the project or the base changes after the review, you have to review it again.
+- APM does not replace an MCP server that is already in the `apm.yml` of the project. Change it
+  there.
+- Harnessia never commits. At the end you see what has changed, for you to review and commit.
 
 ## Skills
 
@@ -439,7 +458,8 @@ Problems never stop the scan. They are listed under `warnings`:
 
 - It never writes to your skills, repositories or agent settings, with three exceptions, each
   only when you confirm it: APM
-  [adds files to a repository](#starting-a-project-from-another), it updates a plugin or
+  [starts a repository](#starting-a-project-from-another) or [brings it up to
+  date](#bringing-a-project-up-to-date), it updates a plugin or
   turns it on or off [through Claude Code itself](#a-plugin-in-several-versions), and it
   [turns a skill on or off](#turning-a-skill-or-a-plugin-on-or-off) in your own settings of
   one repository. The only other file it writes is its own list of search folders.

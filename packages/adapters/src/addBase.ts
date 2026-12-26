@@ -4,6 +4,7 @@ import { findBaseProblem } from './findBaseProblem';
 import { inBatches } from './inBatches';
 import { listBaseParts } from './listBaseParts';
 import { toStartPart } from './Part';
+import { wholePart } from './wholePart';
 
 /**
  * Adds what the chosen base offers and how the other repositories are against it. It is
@@ -35,6 +36,10 @@ export async function addBase(
     findPublished(path, path),
     listBaseParts(repository),
   ]);
+  const projects = await inBatches(
+    others.filter((one) => !excluded.includes(one.path)),
+    createComparison(repository, parts, wholePart(repository, published)),
+  );
   return {
     ...result,
     base: {
@@ -42,10 +47,10 @@ export async function addBase(
       repository: repository.id,
       ...('reason' in published && { unpublished: published.reason }),
       parts: parts.map(toStartPart),
-      projects: await inBatches(
-        others.filter((one) => !excluded.includes(one.path)),
-        createComparison(repository, parts),
-      ),
+      projects: projects.map((one) => ({
+        ...one,
+        updates: one.updates.map(toStartPart),
+      })),
     },
   };
 }

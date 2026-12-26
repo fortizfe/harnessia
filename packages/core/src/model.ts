@@ -36,6 +36,8 @@ export interface BaseProject {
   problem?: string;
   /** Of each part of the base that can be compared. */
   parts: PartState[];
+  /** What can bring it up to date, and why the rest cannot. */
+  updates: StartPart[];
   /** How many packages and servers it has that are not of the base. */
   extras: number;
 }
@@ -111,7 +113,7 @@ export interface StartPart {
 /** What starting a repository would do. */
 export interface StartPlan {
   steps: UpdateStep[];
-  files: { path: string; state: 'new' | 'changed' | 'taken' }[];
+  files: { path: string; state: 'new' | 'changed' | 'removed' | 'taken' }[];
   /** What the installer says, for the user to read. */
   output: string;
 }

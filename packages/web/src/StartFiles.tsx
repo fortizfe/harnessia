@@ -1,8 +1,13 @@
 import type { StartPlan } from '@harnessia/core';
 
-const STATES = { new: 'New', changed: 'Changes', taken: 'Already there' };
+const STATES = {
+  new: 'New',
+  changed: 'Changes',
+  removed: 'Goes away',
+  taken: 'Already there',
+};
 
-/** The files that a start would leave. */
+/** The files that a plan changes. */
 export function StartFiles({ files }: { files: StartPlan['files'] }) {
   const isTaken = files.some(({ state }) => state === 'taken');
   return (

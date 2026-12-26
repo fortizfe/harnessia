@@ -39,7 +39,7 @@ beforeEach(() => {
   answers = {
     [`GET ${URL}`]: () => Response.json(parts),
     [`POST ${URL}`]: () => Response.json(plan),
-    'POST /api/starts/one': () => lines(done, { ...done, files: ['apm.yml'] }),
+    'POST /api/starts/one': () => lines(done, { ...done, files: ['.mcp.json'] }),
   };
   // jsdom does not have them.
   HTMLDialogElement.prototype.showModal = function () {
@@ -128,7 +128,7 @@ it('chooses, reviews and installs, saying what is left to commit', async () => {
   const status = dialog.getByRole('status');
   await waitFor(() => expect(status.textContent).toBe('you/app has its harness'));
   expect(dialog.getByText(/not committed/)).toBeDefined();
-  expect(dialog.getByText('apm.yml')).toBeDefined();
+  expect(dialog.getByText('.mcp.json')).toBeDefined();
   // It is started: there is no button to go back to.
   await userEvent.click(dialog.getByRole('button', { name: 'Close' }));
   expect(screen.queryByRole('button')).toBeNull();
@@ -159,7 +159,7 @@ it('explains a review that fails, with what APM says', async () => {
 
 it('says what a failure left, and tries again', async () => {
   const failed = { ok: false, message: 'No network' };
-  const last = { ok: false, message: 'Not run', files: ['apm.yml'] };
+  const last = { ok: false, message: 'Not run', files: ['.mcp.json'] };
   answers['POST /api/starts/one'] = () => lines(failed, last);
   const dialog = await review();
   await userEvent.click(await dialog.findByRole('button', { name: 'Install' }));
@@ -167,7 +167,7 @@ it('says what a failure left, and tries again', async () => {
   const status = dialog.getByRole('status');
   await waitFor(() => expect(status.textContent).toBe('It could not be completed'));
   expect(dialog.getByText('Failed: No network')).toBeDefined();
-  expect(dialog.getByText('apm.yml')).toBeDefined();
+  expect(dialog.getByText('.mcp.json')).toBeDefined();
 
   answers['POST /api/starts/one'] = () => lines(done, done);
   await userEvent.click(dialog.getByRole('button', { name: 'Try again' }));

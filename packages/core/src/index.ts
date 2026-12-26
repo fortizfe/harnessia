@@ -1,6 +1,7 @@
 export * from './checkRemote';
 export * from './compareFolder';
 export * from './findPublished';
+export * from './findUncommitted';
 export { idOf } from './idOf';
 export * from './isShared';
 export type * from './model';

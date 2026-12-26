@@ -878,6 +878,19 @@ test('chooses the base of the team and starts from it', async ({ page }) => {
     expect(violations).toEqual([]);
   }
 
+  const renew = project.getByRole('button', { name: 'Bring up to date you/checked' });
+  await renew.click();
+  const dialog = page.getByRole('dialog', { name: 'Bring you/checked up to date' });
+  await expect(dialog.getByRole('region', { name: 'Changed by hand' })).toContainText(
+    file,
+  );
+  // There is nothing else to correct.
+  await expect(dialog.getByRole('button')).toHaveText(['Close']);
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(renew).toBeFocused();
+
   // It is remembered.
   await page.reload();
   await expect(panel).toBeVisible();

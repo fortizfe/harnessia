@@ -34,9 +34,17 @@ const result: ScanResult = {
 const override: Override = { file: '/app/.claude/settings.local.json', seen: 'abc' };
 const plan = {
   steps: [{ command: ['one'] }, { command: ['two'] }, { command: ['three'] }],
-  files: [],
+  files: [
+    { path: 'new.md', state: 'new' },
+    { path: 'same.md', state: 'changed' },
+  ],
   output: '',
 };
+/** How the files of the plan are, for the server to compare. */
+const stamp = (content: string) => ({
+  source: 'commit',
+  files: { 'new.md': content, 'same.md': 'same' },
+});
 let assetsDir: string;
 let server: PanelServer;
 
@@ -67,7 +75,8 @@ const starter = {
   list: vi.fn(async () => [{ id: 'a', kind: 'skill' as const, name: 'a' }]),
   rehearse: vi.fn(),
   isStarted: vi.fn<(path: string) => Promise<boolean>>(),
-  findWritten: vi.fn(async () => ['new.md']),
+  rehearseUpdate: vi.fn(),
+  stamp: vi.fn(),
   run: vi.fn<(...args: unknown[]) => Promise<StepResult>>(),
 };
 
@@ -80,6 +89,8 @@ async function start(scan: () => Promise<ScanResult> = async () => result) {
   starter.findProblem.mockReset().mockResolvedValue(undefined);
   starter.isStarted.mockReset().mockResolvedValue(false);
   starter.rehearse.mockReset().mockResolvedValue(plan);
+  starter.rehearseUpdate.mockReset().mockResolvedValue(plan);
+  starter.stamp.mockReset().mockResolvedValue(stamp('old'));
   starter.run.mockReset().mockResolvedValue({ ok: true, message: 'Done' });
   updates.plan.mockReset();
   updates.toggle
@@ -810,6 +821,10 @@ describe('starting a repository', () => {
     for (const wrong of [old.id, 'nope']) expect((await run(wrong)).status).toBe(409);
     expect(starter.run).not.toHaveBeenCalled();
 
+    starter.run.mockImplementation(async () => {
+      starter.stamp.mockResolvedValue(stamp('new'));
+      return { ok: true, message: 'Done' };
+    });
     const { results } = await run(id);
     expect(starter.run.mock.calls).toEqual([
       [['one'], '/app'],
@@ -824,7 +839,10 @@ describe('starting a repository', () => {
     await start(scan);
     const { id } = JSON.parse((await rehearse()).body);
     starter.run
-      .mockResolvedValueOnce({ ok: true, message: 'Done' })
+      .mockImplementationOnce(async () => {
+        starter.stamp.mockResolvedValue(stamp('new'));
+        return { ok: true, message: 'Done' };
+      })
       .mockResolvedValueOnce({ ok: false, message: 'No network' });
 
     const first = await run(id);
@@ -883,6 +901,8 @@ describe('starting a repository', () => {
 
     expect((await get(url)).status).toBe(422);
     expect((await rehearse()).status).toBe(422);
+    // What changed is its apm.yml.
+    starter.stamp.mockResolvedValue(stamp('other'));
     expect((await run(id)).status).toBe(409);
     expect(starter.run).not.toHaveBeenCalled();
   });
@@ -965,6 +985,39 @@ describe('the base of the team', () => {
     const key = { 'x-harnessia-token': 'no' };
     expect((await set('app', '{"isExcluded":true}', key)).status).toBe(401);
     expect(excludeProject).not.toHaveBeenCalled();
+  });
+
+  it('rehearses how to bring a repository closer to it, and runs only that', async () => {
+    const projects = [{ repository: 'app', parts: [], updates: [], extras: 0 }];
+    const base = { path: '/model', repository: 'model', parts: [], projects };
+    await start(async () => ({ ...(await scan()), base }) as unknown as ScanResult);
+    const update = (id: string, body: string, headers = {}) => {
+      const length = { 'content-length': body.length };
+      const all = { 'content-type': 'application/json', ...length, ...headers };
+      return get(`/api/base/projects/${id}/update`, all, 'POST', body);
+    };
+
+    const { id } = JSON.parse((await update('app', '{"parts":["a"]}')).body);
+    expect(starter.rehearseUpdate).toHaveBeenCalledWith(model, app, ['a']);
+    expect(starter.run).not.toHaveBeenCalled();
+    // Somebody has changed one of its files.
+    starter.stamp.mockResolvedValue(stamp('mine'));
+    const late = await get(`/api/starts/${id}`, {}, 'POST');
+    expect(late.status).toBe(409);
+    expect(JSON.parse(late.body).error).toContain('Review it again');
+    expect(starter.run).not.toHaveBeenCalled();
+    starter.stamp.mockResolvedValue(stamp('old'));
+    expect((await get(`/api/starts/${id}`, {}, 'POST')).status).toBe(200);
+
+    starter.rehearseUpdate.mockClear();
+    // The base itself, or one that is left out.
+    expect((await update('model', '{"parts":["a"]}')).status).toBe(404);
+    expect((await update('app', '{"parts":"a"}')).status).toBe(400);
+    const key = { 'x-harnessia-token': 'no' };
+    expect((await update('app', '{"parts":["a"]}', key)).status).toBe(401);
+    starter.findProblem.mockResolvedValue('APM is not installed');
+    expect((await update('app', '{"parts":["a"]}')).status).toBe(422);
+    expect(starter.rehearseUpdate).not.toHaveBeenCalled();
   });
 
   it('offers what its apm.yml says when it is the source', async () => {

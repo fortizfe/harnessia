@@ -78,10 +78,11 @@ const change = (path: string, from: string, to: string) =>
 
 async function compare() {
   const team = repository('team', base);
-  const project = await createComparison(
-    team,
-    await listBaseParts(team),
-  )(repository('app', app));
+  const project = await createComparison(team, await listBaseParts(team), {
+    id: 'base',
+    kind: 'package',
+    name: 'team',
+  })(repository('app', app));
   /** What is not as the base says, by the name of the part. */
   const differences = Object.fromEntries(
     project.parts.flatMap(({ part, ...rest }) =>
