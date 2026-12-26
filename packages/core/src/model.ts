@@ -2,6 +2,9 @@ export interface ScanResult {
   skills: Skill[];
   warnings: Warning[];
   folders: SearchFolder[];
+  repositories: Repository[];
+  /** Skills that a repository tracks and that are not installed. */
+  availableSkills: Skill[];
 }
 
 /** Where projects are looked for. */
@@ -16,6 +19,26 @@ export interface SearchFolder {
 /** A scan as the API serves it. */
 export interface ScanReport extends ScanResult {
   scannedAt: string;
+}
+
+export interface Repository {
+  id: string;
+  name: string;
+  path: string;
+  url?: string;
+  /** Missing when git cannot read the repository. */
+  state?: RepositoryState;
+  /** Ids of its skills, installed or not. */
+  skills: string[];
+}
+
+export interface RepositoryState {
+  /** Missing when no branch is checked out. */
+  branch?: string;
+  /** Missing before the first commit. */
+  commit?: { id: string; date: string; subject: string };
+  /** There are changes that are not committed. */
+  modified: boolean;
 }
 
 export interface Skill {

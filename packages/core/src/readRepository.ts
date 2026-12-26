@@ -1,12 +1,16 @@
 import { access, readdir, readFile } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
-import type { Origin, Version } from './model';
+import type { Origin, RepositoryState, Version } from './model';
 import { publicUrl, repositoryName } from './publicUrl';
 import { type GitOptions, runGit } from './runGit';
 
-export interface Repository {
-  origin: Origin;
-  /** Folders whose SKILL.md the repository tracks. */
+type RepositoryOrigin = Extract<Origin, { kind: 'repository' }>;
+
+export interface RepositoryReading {
+  origin: RepositoryOrigin;
+  /** Missing when git cannot tell it. */
+  state?: RepositoryState;
+  /** Folders whose SKILL.md the repository tracks, asked for or not. */
   tracked: Set<string>;
   /** Last commit of each tracked folder, when git knows it. */
   versions: Map<string, Version>;
@@ -24,31 +28,35 @@ export async function findRepositoryRoot(folder: string): Promise<string | undef
   return parent === folder ? undefined : findRepositoryRoot(parent);
 }
 
-/** Reads what a repository says about the skills in `folders`. Rejects if git cannot read it. */
+/** Reads a repository and its skills, `folders` among them. Rejects if git cannot read it. */
 export async function readRepository(
   root: string,
   folders: string[],
-): Promise<Repository> {
+): Promise<RepositoryReading> {
   const settings = await readSettings(root);
   const git: GitOptions = { repository: root, config: withoutFilters(settings) };
   const pathOf = (folder: string) => relative(root, folder).replaceAll(sep, '/');
-  const skillFiles = new Map<string, string>();
+
+  // Every entry is `mode hash stage<TAB>path`; a mode of 100… is a plain file.
+  const files = new Set<string>();
+  const listed: string[] = [];
+  for (const entry of split(await runGit(['ls-files', '-z', '--stage'], git))) {
+    const path = entry.slice(entry.indexOf('\t') + 1);
+    files.add(path.normalize());
+    const isSkill = basename(path).toLowerCase() === 'skill.md';
+    if (isSkill && entry.startsWith('100')) listed.push(resolve(root, dirname(path)));
+  }
+  // The folders asked for, as they are on disk, and the others the repository tracks.
+  const known = new Set(folders.map((folder) => folder.normalize()));
+  const tracked = new Set(listed.filter((folder) => !known.has(folder.normalize())));
   for (const folder of folders) {
-    const path = [pathOf(folder), await findSkillFile(folder)].filter(Boolean).join('/');
-    skillFiles.set(folder, path);
+    const skillFile = [pathOf(folder), await findSkillFile(folder)].filter(Boolean);
+    // macOS and git may write the same accent in two ways.
+    if (files.has(skillFile.join('/').normalize())) tracked.add(folder);
   }
 
-  // shortcut: every path goes in one command, split it if a repository has several hundred skills.
-  const index = split(
-    await runGit(['ls-files', '-z', '--', ...skillFiles.values()], git),
-  );
-  const files = new Set(index.map((path) => path.normalize()));
-  // macOS and git may write the same accent in two ways.
-  const tracked = new Set(
-    folders.filter((folder) => files.has(skillFiles.get(folder)?.normalize() ?? '')),
-  );
   const versions = new Map<string, Version>();
-  const result = {
+  const result: RepositoryReading = {
     origin: describeOrigin(root, settings),
     tracked,
     versions,
@@ -56,7 +64,8 @@ export async function readRepository(
   };
 
   try {
-    if (tracked.size === 0 || !(await hasCommits(git))) return result;
+    result.state = await readState(git);
+    if (tracked.size === 0 || !result.state.commit) return result;
 
     const paths = [...tracked].map((folder) => pathOf(folder) || '.');
     const changes = await readChanges(paths, git);
@@ -65,6 +74,7 @@ export async function readRepository(
     for (const folder of tracked) {
       const path = pathOf(folder);
       const args = ['rev-list', '-1', '--format=%cI', 'HEAD', '--', path || '.'];
+      // A folder deleted from the disk, though still in the index.
       const [header = '', date] = (await runGit(args, git)).split('\n');
       const value = header.replace('commit ', '');
       // The oldest commit of a shallow clone seems to have created every file.
@@ -107,7 +117,7 @@ function withoutFilters(settings: [string, string][]): [string, string][] {
     .map(([name]) => [name, name.endsWith('.required') ? 'false' : '']);
 }
 
-function describeOrigin(path: string, settings: [string, string][]): Origin {
+function describeOrigin(path: string, settings: [string, string][]): RepositoryOrigin {
   const remotes = new Map<string, string>();
   for (const [name, value] of settings) {
     if (name.startsWith('remote.') && !remotes.has(name)) remotes.set(name, value);
@@ -118,10 +128,25 @@ function describeOrigin(path: string, settings: [string, string][]): Origin {
   return { kind: 'repository', name, path, ...(url && { url }) };
 }
 
-async function hasCommits(git: GitOptions): Promise<boolean> {
-  return !!(await unlessAbsent(
-    runGit(['rev-parse', '--verify', '--quiet', 'HEAD'], git),
-  ));
+async function readState(git: GitOptions): Promise<RepositoryState> {
+  const args = ['status', '--porcelain=v2', '--branch', '-z', '--no-ahead-behind'];
+  const entries = split(
+    await runGit([...args, '--untracked-files=normal', '--ignore-submodules=all'], git),
+  );
+  const header = (name: string) =>
+    entries.find((e) => e.startsWith(`# branch.${name} `))?.slice(name.length + 10);
+  const branch = header('head');
+  const id = header('oid');
+  const state: RepositoryState = {
+    modified: entries.some((entry) => !entry.startsWith('#')),
+  };
+  if (branch && branch !== '(detached)') state.branch = branch;
+  if (id && id !== '(initial)') {
+    const log = ['rev-list', '-1', '--format=%cI%n%s', id];
+    const [, date = '', subject = ''] = (await runGit(log, git)).split('\n');
+    state.commit = { id, date, subject };
+  }
+  return state;
 }
 
 async function readChanges(paths: string[], git: GitOptions): Promise<string[]> {

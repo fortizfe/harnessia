@@ -6,7 +6,13 @@ import type { ScanResult } from '@harnessia/core';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { type PanelServer, startServer } from './startServer';
 
-const result: ScanResult = { skills: [], warnings: [], folders: [] };
+const result: ScanResult = {
+  skills: [],
+  warnings: [],
+  folders: [],
+  repositories: [],
+  availableSkills: [],
+};
 let assetsDir: string;
 let server: PanelServer;
 
