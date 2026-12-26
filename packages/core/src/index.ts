@@ -1,7 +1,9 @@
 export * from './checkRemote';
+export * from './findPublished';
 export { idOf } from './idOf';
 export * from './isShared';
 export type * from './model';
+export { publicUrl, repositoryName } from './publicUrl';
 export * from './readSkillDocument';
 export * from './scan';
 export * from './searchFolders';

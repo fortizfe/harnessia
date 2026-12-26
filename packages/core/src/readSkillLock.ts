@@ -1,5 +1,5 @@
 import { readFile, realpath } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, join, posix } from 'node:path';
 import type { Origin } from './model';
 import { publicUrl, repositoryName } from './publicUrl';
 
@@ -12,11 +12,16 @@ export async function readSkillLock(realPath: string): Promise<Origin | undefine
     const target = await realpath(join(folder, name)).catch(() => undefined);
     if (target !== realPath) continue;
 
-    const { source, sourceUrl } = (entry ?? {}) as Record<string, unknown>;
+    const { source, sourceUrl, skillPath } = (entry ?? {}) as Record<string, unknown>;
     const url = typeof sourceUrl === 'string' ? publicUrl(sourceUrl) : undefined;
     const label = typeof source === 'string' ? publicUrl(source) : undefined;
     const declared = (url && repositoryName(url)) ?? label;
-    if (declared) return { kind: 'declared', name: declared, file, url };
+    // Inside the repository; empty when it is the repository itself.
+    const inside =
+      typeof skillPath === 'string'
+        ? { folder: posix.dirname(skillPath).replace(/^\.$/, '') }
+        : {};
+    if (declared) return { kind: 'declared', name: declared, file, url, ...inside };
   }
   return undefined;
 }

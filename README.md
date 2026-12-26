@@ -100,7 +100,8 @@ repository is not touched.
 
 ### What uses the network
 
-**Check**, **Check all** and [updating a plugin](#a-plugin-in-several-versions). To check, Git uses the credentials you already have and never asks
+**Check**, **Check all**, [updating a plugin](#a-plugin-in-several-versions) and
+[starting a project](#starting-a-project-from-another). To check, Git uses the credentials you already have and never asks
 for one: if they are not enough, the repository is not reachable. Git runs outside your
 repository, so only your own Git settings count. Settings that a repository keeps for its
 own connections, such as `core.sshCommand` or a credential helper, are ignored. So are the
@@ -128,6 +129,28 @@ one, and those synced from claude.ai are managed there.
 servers. Harnessia shows you the command of Claude Code, `claude plugin disable` or
 `enable` with `--scope local`, and runs it only when you confirm it. Then it looks again and
 tells you whether the plugin really changed.
+
+## Starting a project from another
+
+A repository without an `apm.yml` offers **Start from another repository**. Choose the
+repository to take from, what to take and for which agents. [APM](https://github.com/microsoft/apm)
+1.0 or later installs it, so you need it: Harnessia does not install it for you.
+
+| You can take | With this version                                                                                                                              |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Skills       | The commit you have, if it is committed and pushed. If an installer such as `npx skills` did not write the commit down, the last one there is. |
+| Plugins      | The commit that Claude Code installed.                                                                                                         |
+| MCP servers  | Those of `.mcp.json`. The values of variables and headers are never copied: you see which ones to set.                                         |
+
+What cannot be taken says why, for example a skill that is not pushed or a server whose
+command or address may have a secret. This last check is a guess: review the commands.
+
+**Download and review** uses the network. APM runs in a temporary folder, outside of your
+repository, and Harnessia shows you the exact commands and the files they leave. **Install**
+runs those commands in your repository. Nothing that is there is replaced, Harnessia never
+uses `--force`, and it does not approve for you what APM blocks or skips: open **What APM
+says** to see it. Nothing is committed either. If something fails, you see what was written
+and you can try again.
 
 ## Skills
 
@@ -374,8 +397,9 @@ Problems never stop the scan. They are listed under `warnings`:
 
 ## What Harnessia never does
 
-- It never writes to your skills, repositories or agent settings, with two exceptions, each
-  only when you confirm it: it updates a plugin or
+- It never writes to your skills, repositories or agent settings, with three exceptions, each
+  only when you confirm it: APM
+  [adds files to a repository](#starting-a-project-from-another), it updates a plugin or
   turns it on or off [through Claude Code itself](#a-plugin-in-several-versions), and it
   [turns a skill on or off](#turning-a-skill-or-a-plugin-on-or-off) in your own settings of
   one repository. The only other file it writes is its own list of search folders.
@@ -383,7 +407,7 @@ Problems never stop the scan. They are listed under `warnings`:
   commands that a repository or a plugin sets up. It never shows those commands either.
 - It never shows passwords or tokens kept in the address of a remote.
 - It never uses the network beyond your own machine unless you press **Check** or
-  confirm an update, and sends
+  **Download and review**, or confirm an update or an installation, and sends
   no telemetry. The panel only listens on `127.0.0.1`, refuses requests from other sites and needs the access key
   to show your skills.
 

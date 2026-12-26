@@ -1294,6 +1294,43 @@ dialog dd {
   overflow-wrap: anywhere;
 }
 
-.switch button {
+.skills > .switch > button {
   flex-shrink: 0;
+}
+
+.parts {
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+
+.group {
+  padding: 0;
+  font-weight: 600;
+}
+
+dialog select {
+  max-width: 100%;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  overflow-wrap: anywhere;
+}
+
+.choice > [type="checkbox"] {
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.said {
+  overflow-x: auto;
+  font-size: 0.8125rem;
 }

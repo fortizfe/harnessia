@@ -1,16 +1,17 @@
 import type { StepResult } from '@harnessia/core';
 import { keyHeader, UNREACHABLE } from './api';
 
-const CUT = 'The update stopped halfway. See your terminal for details.';
+const CUT = 'It stopped halfway. See your terminal for details.';
 
-/** Runs an update and gives each result as it comes. Returns why it did not end, if so. */
-export async function runPluginUpdate(
-  { id, steps }: { id: string; steps: unknown[] },
+/** Runs commands and gives each result as it comes. Returns why it did not end, if so. */
+export async function runSteps(
+  path: string,
+  steps: unknown[],
   onResult: (result: StepResult) => void,
 ): Promise<string | undefined> {
   let missing = steps.length;
   try {
-    const response = await fetch(`/api/plugins/${id}/update`, {
+    const response = await fetch(path, {
       method: 'POST',
       headers: keyHeader(),
     });

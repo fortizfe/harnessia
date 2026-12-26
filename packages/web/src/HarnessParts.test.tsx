@@ -16,7 +16,14 @@ const show = (harness: Partial<Harness>) =>
     <HarnessParts
       agents={agents}
       root="/code/app"
-      harness={{ plugins: [], instructions: [], servers: [], hooks: [], ...harness }}
+      harness={{
+        isStarted: false,
+        plugins: [],
+        instructions: [],
+        servers: [],
+        hooks: [],
+        ...harness,
+      }}
     />,
   );
 

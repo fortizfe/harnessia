@@ -26,7 +26,7 @@ const repository = (name: string, more: Partial<Repository> = {}): Repository =>
   state: { branch: 'main', commit, modified: false },
   skills: [],
   loaded: [],
-  harness: { plugins: [], instructions: [], servers: [], hooks: [] },
+  harness: { isStarted: false, plugins: [], instructions: [], servers: [], hooks: [] },
   ...more,
 });
 const changes: RepositoryState['changes'] = {
@@ -416,7 +416,7 @@ describe('open repository', () => {
     expect(loose.getByText('Could not be checked')).toBeDefined();
     const broken = await open('broken');
     expect(broken.getByText('Git could not read this repository.')).toBeDefined();
-    expect(broken.queryByRole('button')).toBeNull();
+    expect(broken.queryByRole('button', { name: /^Check/ })).toBeNull();
   });
 
   describe('that needs attention', () => {

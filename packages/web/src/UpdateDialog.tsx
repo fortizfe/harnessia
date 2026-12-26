@@ -1,7 +1,7 @@
 import type { StepResult, Warning } from '@harnessia/core';
 import { useState } from 'react';
 import { Modal } from './Modal';
-import { runPluginUpdate } from './runPluginUpdate';
+import { runSteps } from './runSteps';
 import { UpdateSteps } from './UpdateSteps';
 
 interface Props {
@@ -26,7 +26,11 @@ export function UpdateDialog({ plugin, warnings, onRescan, onClose }: Props) {
 
   async function start(chosen: NonNullable<typeof update>) {
     setPhase('running');
-    setError(await runPluginUpdate(chosen, (one) => setResults((old) => [...old, one])));
+    setError(
+      await runSteps(`/api/plugins/${chosen.id}/update`, chosen.steps, (one) =>
+        setResults((old) => [...old, one]),
+      ),
+    );
     await onRescan();
     setPhase('done');
   }

@@ -13,6 +13,7 @@ import {
   type UpdateStep,
 } from '@harnessia/core';
 import { addUpdates, type PlanUpdate } from './addUpdates';
+import { createStarts, type Starter } from './createStarts';
 import { readBody } from './readBody';
 
 export interface PanelServer {
@@ -72,6 +73,8 @@ export async function startServer(options: {
       seen: unknown,
     ) => Promise<Override | { problem: string }>;
   };
+  /** Starts the harness of a repository with parts of another. */
+  starter: Starter;
   assetsDir: string;
 }): Promise<PanelServer> {
   const assets = await loadAssets(options.assetsDir);
@@ -83,6 +86,7 @@ export async function startServer(options: {
   let last: ScanReport | undefined;
   /** One change to the agents at a time, whatever tab it comes from. */
   let changing = false;
+  const starts = createStarts(options.starter);
 
   function report(): Promise<ScanReport> {
     if (running) return running;
@@ -129,6 +133,14 @@ export async function startServer(options: {
           last = undefined;
         }
       }
+    };
+
+    /** A line for each result as it comes. It goes on if the browser leaves. */
+    const stream = async (results: AsyncIterable<StepResult>) => {
+      response.writeHead(200, { ...HEADERS, 'Content-Type': 'application/x-ndjson' });
+      response.flushHeaders();
+      for await (const result of results) response.write(`${JSON.stringify(result)}\n`);
+      response.end();
     };
 
     if (!isLocal(request)) return json(403, { error: 'Forbidden' });
@@ -190,12 +202,12 @@ export async function startServer(options: {
           const error = 'The copies of this plugin have changed. Review them again.';
           return json(409, { error });
         }
-        // A line for each command as it ends. It goes on if the browser leaves.
-        response.writeHead(200, { ...HEADERS, 'Content-Type': 'application/x-ndjson' });
-        response.flushHeaders();
-        for (const step of found.plugin.update.steps)
-          response.write(`${JSON.stringify(await options.updates.run(step))}\n`);
-        response.end();
+        const { steps } = found.plugin.update;
+        await stream(
+          (async function* () {
+            for (const step of steps) yield options.updates.run(step);
+          })(),
+        );
       } catch (error) {
         console.error(error);
         if (response.headersSent) response.destroy();
@@ -268,6 +280,57 @@ export async function startServer(options: {
           return [422, { error: 'The name of this plugin cannot go in a command.' }];
         return [200, method === 'POST' ? await options.updates.run(step) : step];
       });
+    }
+
+    // GET lists what one repository can take from another, and POST rehearses it.
+    const start = /^\/api\/repositories\/([^/]+)\/start\/([^/]+)$/.exec(
+      request.url ?? '',
+    );
+    if (start) {
+      if (!hasToken(request, token)) return json(401, { error: 'Missing session key' });
+      const { method } = request;
+      if (method !== 'GET' && method !== 'POST')
+        return json(405, { error: 'Method not allowed' });
+      const body = method === 'POST' ? await readBody(request) : undefined;
+      if (method === 'POST' && !body) return json(400, { error: 'Invalid request' });
+      return reply(false, async () => {
+        const { repositories, skills } = last ?? (await report());
+        const target = repositories.find(({ id }) => id === start[1]);
+        const source = repositories.find(({ id }) => id === start[2]);
+        if (!target || !source || target === source) return [404, { error: 'Not found' }];
+        if (await options.starter.isStarted(target.path))
+          return [422, { error: 'This repository already has an apm.yml.' }];
+        const problem = await options.starter.findProblem();
+        if (problem) return [422, { error: problem }];
+        if (!body) return [200, await options.starter.list(source, target, skills)];
+        const { parts, agents } = body;
+        const plan = await starts.prepare(source, target, skills, { parts, agents });
+        if ('problem' in plan) return [422, { error: plan.problem, output: plan.output }];
+        return [200, plan];
+      });
+    }
+
+    // The id stands for the plan that was on screen.
+    const run = /^\/api\/starts\/([^/]+)$/.exec(request.url ?? '');
+    if (run?.[1]) {
+      if (!hasToken(request, token)) return json(401, { error: 'Missing session key' });
+      if (request.method !== 'POST') return json(405, { error: 'Method not allowed' });
+      if (changing) return json(409, { error: BUSY });
+      changing = true;
+      try {
+        const problem = await starts.findProblem(run[1]);
+        if (problem) return json(409, { error: problem });
+        await stream(starts.run());
+      } catch (error) {
+        console.error(error);
+        if (response.headersSent) response.destroy();
+        else json(500, { error: 'It failed. See the terminal for details.' });
+      } finally {
+        changing = false;
+        running = undefined;
+        last = undefined;
+      }
+      return;
     }
 
     if (request.method !== 'GET') return json(405, { error: 'Method not allowed' });
