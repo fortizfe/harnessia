@@ -282,7 +282,9 @@ describe('the map', () => {
 
     await userEvent.click(dialog.getByRole('button', { name: 'Install' }));
     const status = dialog.getByRole('status');
-    await waitFor(() => expect(status.textContent).toBe('you/app has changed'));
+    await waitFor(() =>
+      expect(status.textContent).toBe('Done. The map shows how you/app is now'),
+    );
     expect(dialog.getByText('old.md')).toBeDefined();
     expect(dialog.queryByText('.mcp.json')).toBeNull();
     // It is up to date: there is no button to go back to.

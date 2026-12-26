@@ -12,6 +12,7 @@ import {
 import { createComparison } from './createComparison';
 import { exists } from './exists';
 import { hashFile } from './hashFile';
+import { hashFiles } from './hashFiles';
 import { inBatches } from './inBatches';
 import { listBaseParts } from './listBaseParts';
 import { listParts } from './listParts';
@@ -25,13 +26,13 @@ import { wholePart } from './wholePart';
 
 const GONE = 'What you chose is no longer there. Choose again.';
 const MANIFESTS = ['apm.yml', 'apm.lock.yaml'];
+const PLUGINS = '.agents/plugins';
 /** The files that APM changes, or reads to know what it has to do. */
 const SETTINGS = [
   ...MANIFESTS,
   '.gitignore',
   '.gitattributes',
   '.mcp.json',
-  '.agents/plugins',
   '.claude/settings.json',
   '.codex/config.toml',
   '.cursor/mcp.json',
@@ -96,7 +97,12 @@ export const starter = {
     const lock = await readLock(project.path);
     const packages = 'packages' in lock ? lock.packages : [];
     const installed = packages.flatMap(({ files }) => files.map(([path]) => path));
-    const plan = await rehearse(steps, project.path, [...SETTINGS, ...installed]);
+    const plugins = await hashFiles(join(project.path, PLUGINS)).catch(() => new Map());
+    const plan = await rehearse(steps, project.path, [
+      ...SETTINGS,
+      ...installed,
+      ...[...plugins.keys()].map((path) => `${PLUGINS}/${path}`),
+    ]);
     if ('problem' in plan) return plan;
 
     // Git could not give them back.

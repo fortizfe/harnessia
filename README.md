@@ -459,7 +459,7 @@ Problems never stop the scan. They are listed under `warnings`:
 - It never writes to your skills, repositories or agent settings, with three exceptions, each
   only when you confirm it: APM
   [starts a repository](#starting-a-project-from-another) or [brings it up to
-  date](#bringing-a-project-up-to-date), it updates a plugin or
+date](#bringing-a-project-up-to-date), it updates a plugin or
   turns it on or off [through Claude Code itself](#a-plugin-in-several-versions), and it
   [turns a skill on or off](#turning-a-skill-or-a-plugin-on-or-off) in your own settings of
   one repository. The only other file it writes is its own list of search folders.

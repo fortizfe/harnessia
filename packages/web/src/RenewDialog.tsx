@@ -26,7 +26,7 @@ export function RenewDialog({ project, name, onRescan, onClose }: Props) {
       url={`/api/base/projects/${repository}/update`}
       body={{ parts: [...chosen] }}
       isReady={available.length > 0 ? chosen.size > 0 : undefined}
-      done={`${name} has changed`}
+      done={`Done. The map shows how ${name} is now`}
       onRescan={onRescan}
       onClose={onClose}
     >

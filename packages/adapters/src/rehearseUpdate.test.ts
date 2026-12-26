@@ -75,6 +75,7 @@ describe.skipIf(process.platform === 'win32')('with an APM that is a script', ()
     await write('app/apm.yml', 'name: app');
     await write('app/.mcp.json', '{}');
     await write('app/src/index.ts', 'code');
+    await write('app/.agents/plugins/x/plugin.json', '{}');
     await write(
       'app/apm.lock.yaml',
       `dependencies:
@@ -130,6 +131,7 @@ echo more >> apm.yml
       ],
     });
     expect((await read('seen')).trim().split('\n').sort()).toEqual([
+      './.agents/plugins/x/plugin.json',
       './.claude/skills/one/SKILL.md',
       './.claude/skills/one/old.md',
       './.mcp.json',
@@ -142,7 +144,14 @@ echo more >> apm.yml
 
   it('copies nothing from out of the project, whatever its lock says', async () => {
     const lock = await read('app/apm.lock.yaml');
-    const more = ['../secret', '../../secret', 'link', '../app/src/../../secret'];
+    const more = [
+      '../secret',
+      '../../secret',
+      'link',
+      '../app/src/../../secret',
+      '.',
+      'src',
+    ];
     await write(
       'app/apm.lock.yaml',
       lock + more.map((path) => `      ${path}: sha256:x\n`).join(''),
@@ -150,7 +159,7 @@ echo more >> apm.yml
     // They count as changed by hand, so only the other one can be chosen.
     await starter.rehearseUpdate(base(), project(), ['skill skills/two']);
 
-    expect(await read('seen')).not.toMatch(/secret|link/);
+    expect(await read('seen')).not.toMatch(/secret|link|src/);
   });
 
   it('stops if Git could not give back what would change', async () => {
