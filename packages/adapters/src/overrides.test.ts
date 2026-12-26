@@ -164,6 +164,18 @@ it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
   },
 );
 
+it.skipIf(process.getuid?.() === 0)('does not replace a read-only file', async () => {
+  await writeFile(file, '{}');
+  const { seen } = (await overrides.read(repository, 'one')) as { seen: string };
+  await chmod(file, 0o444);
+
+  const answer = await overrides.write(repository, 'one', 'off', seen);
+
+  await chmod(file, 0o644);
+  expect(answer).toEqual({ problem: expect.stringContaining('cannot be written') });
+  expect(await readFile(file, 'utf8')).toBe('{}');
+});
+
 it('gives the line to ignore, unless git already does', async () => {
   // The user of this machine may ignore it everywhere.
   for (const name of ['HOME', 'USERPROFILE', 'XDG_CONFIG_HOME']) vi.stubEnv(name, base);

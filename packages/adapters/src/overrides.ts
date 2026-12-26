@@ -1,4 +1,4 @@
-import { mkdir } from 'node:fs/promises';
+import { access, constants, mkdir } from 'node:fs/promises';
 import { dirname, relative, sep } from 'node:path';
 import { isShared, type Override, writeSafely } from '@harnessia/core';
 import { isState } from './isState';
@@ -21,7 +21,7 @@ export const overrides = {
     if (settings.seen !== seen)
       return { problem: 'The file has changed in the meantime. Review it again.' };
 
-    const { file, fields, overrides, text = '', mode } = settings;
+    const { file, fields, overrides, text, mode } = settings;
     const others = Object.entries(overrides).filter(([key]) => key !== name);
     const { skillOverrides, ...rest } = fields;
     const next =
@@ -30,8 +30,10 @@ export const overrides = {
         : others.length > 0
           ? { ...fields, skillOverrides: Object.fromEntries(others) }
           : rest;
-    const indent = /^\{\s*?\n([ \t]+)"/.exec(text)?.[1] ?? 2;
+    const indent = /^\{\s*?\n([ \t]+)"/.exec(text ?? '')?.[1] ?? 2;
     try {
+      // Replacing a file only needs permission on its folder.
+      if (text !== undefined) await access(file, constants.W_OK);
       await mkdir(dirname(file), { recursive: true });
       await writeSafely(file, `${JSON.stringify(next, null, indent)}\n`, mode);
     } catch (error) {
