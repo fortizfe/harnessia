@@ -2,6 +2,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { AgentAdapter, SkillRoot } from '@harnessia/core';
 import { exists } from './exists';
+import { findInstructions, type InstructionPlace } from './findInstructions';
 import { findProjects } from './findProjects';
 
 /** An agent that reads its skills from fixed folders, such as `.agents/skills`. */
@@ -13,10 +14,14 @@ export function fileAgent(agent: {
   /** Folders whose `skills` are of the user. */
   personal: () => string[];
   project: string[];
+  instructions: (repository: string) => InstructionPlace[];
 }): AgentAdapter {
   return {
     id: agent.id,
     name: agent.name,
+    readHarness: async (repository) => ({
+      instructions: await findInstructions(agent.instructions(repository)),
+    }),
     async locate(folders) {
       const [{ found }, isConfigured] = await Promise.all([
         findProjects(folders),

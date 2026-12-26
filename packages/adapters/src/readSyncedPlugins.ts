@@ -2,15 +2,19 @@ import { join } from 'node:path';
 import type { SkillRoot } from '@harnessia/core';
 import { findPluginSkills } from './findPluginSkills';
 import { listFolders } from './listFolders';
+import type { PluginFolder } from './readInstalledPlugins';
 import { asText, readJson } from './readJson';
 
 /**
  * Skills of the plugins that Claude Code downloads from claude.ai.
  * shortcut: this layout is not documented; if it changes they stop being listed.
  */
-export async function readSyncedPlugins(config: string): Promise<SkillRoot[]> {
+export async function readSyncedPlugins(
+  config: string,
+): Promise<{ roots: SkillRoot[]; plugins: PluginFolder[] }> {
   const synced = join(config, 'plugins', 'synced');
   const roots: SkillRoot[] = [];
+  const plugins: PluginFolder[] = [];
   for (const account of await listFolders(synced)) {
     // `name~g2` is the second download of `name`: only the last one is in use.
     const last = new Map<string, { folder: string; generation: number }>();
@@ -33,10 +37,11 @@ export async function readSyncedPlugins(config: string): Promise<SkillRoot[]> {
         version: asText(manifest?.version),
         file,
       };
+      plugins.push({ name: plugin.name, path, scope: 'synced' });
       for (const skills of await findPluginSkills(path, undefined, false)) {
         roots.push({ ...skills, scope: 'synced', plugin });
       }
     }
   }
-  return roots;
+  return { roots, plugins };
 }

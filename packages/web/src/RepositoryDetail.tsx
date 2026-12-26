@@ -6,6 +6,7 @@ import { sessionKey } from './api';
 import { CheckStatus } from './CheckStatus';
 import { describeSkills } from './describeSkills';
 import { findReasons } from './findReasons';
+import { HarnessParts } from './HarnessParts';
 import { LoadedSkills } from './LoadedSkills';
 import { RepositoryFacts } from './RepositoryFacts';
 import { Timeline } from './Timeline';
@@ -102,6 +103,11 @@ export function RepositoryDetail(props: Props) {
             </>
           )}
           <LoadedSkills agents={agents} loaded={repository.loaded} skills={allSkills} />
+          <HarnessParts
+            agents={agents}
+            harness={repository.harness}
+            root={repository.path}
+          />
           <h4>
             {skills.length === 0
               ? 'No skills in this repository'

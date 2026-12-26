@@ -242,7 +242,14 @@ describe('App', () => {
           { ...beta, origin: { kind: 'unknown' } },
         ],
         repositories: [
-          { id: 'r1', name: 'you/skills', path: '/skills', skills: [], loaded: [] },
+          {
+            id: 'r1',
+            name: 'you/skills',
+            path: '/skills',
+            skills: [],
+            loaded: [],
+            harness: { instructions: [], servers: [], hooks: [] },
+          },
         ],
       }),
     );

@@ -42,6 +42,40 @@ export interface Repository {
   skills: string[];
   /** What the agents load when they work in it, wherever it is installed. */
   loaded: LoadedSkill[];
+  harness: Harness;
+}
+
+/** What shapes an agent in a repository besides its skills. Never holds a secret. */
+export interface Harness {
+  instructions: Instruction[];
+  servers: McpServer[];
+  hooks: HookSet[];
+}
+
+/** A file that agents read at the start of every session. */
+export interface Instruction {
+  path: string;
+  /** In bytes. */
+  size: number;
+  /** Ids of the agents that read it. */
+  agents: string[];
+}
+
+export interface McpServer {
+  name: string;
+  /** Missing when the agent would not accept its connection. */
+  type?: 'stdio' | 'http' | 'sse' | 'ws';
+  /** The file that declares it. */
+  file: string;
+  plugin?: string;
+}
+
+/** The hooks that a file declares for an event. */
+export interface HookSet {
+  event: string;
+  count: number;
+  file: string;
+  plugin?: string;
 }
 
 /** A skill that an agent loads in a repository, once for each installation. */
@@ -220,6 +254,13 @@ export interface AgentAdapter {
     repositories?: string[];
     /** The agent is set up on this machine. */
     isConfigured?: boolean;
+  }>;
+  /** `instructions` are paths of files. Nothing it finds is run. */
+  readHarness?(repository: string): Promise<{
+    instructions: string[];
+    servers?: McpServer[];
+    hooks?: HookSet[];
+    warnings?: Warning[];
   }>;
   /** What the settings that apply in a repository say about each skill. */
   readStates?(repository: string): Promise<{

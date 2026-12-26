@@ -1,5 +1,6 @@
-import { access, realpath } from 'node:fs/promises';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { exists } from './exists';
+import { isInside } from './isInside';
 import { readJson } from './readJson';
 
 export interface PluginSkills {
@@ -32,19 +33,4 @@ export async function findPluginSkills(
     } else if (path !== resolve(plugin)) found.set(path, { path });
   }
   return [...found.values()];
-}
-
-const exists = (path: string) =>
-  access(path).then(
-    () => true,
-    () => false,
-  );
-
-async function isInside(path: string, folder: string): Promise<boolean> {
-  try {
-    const way = relative(await realpath(folder), await realpath(path));
-    return way !== '..' && !way.startsWith(`..${sep}`) && !isAbsolute(way);
-  } catch {
-    return false;
-  }
 }

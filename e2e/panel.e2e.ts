@@ -56,6 +56,13 @@ async function addOrigins() {
   git('remote', 'add', 'origin', 'https://user:secret@github.com/you/skills.git');
   await mkdir(join(repo, 'spare'));
   await writeFile(join(repo, 'spare', 'SKILL.md'), 'Not installed yet');
+  await writeFile(join(repo, 'AGENTS.md'), 'Be brief');
+  const server = { command: 'x', env: { TOKEN: 'mcp-secret' } };
+  const mcpServers = { ['database-'.repeat(12)]: server };
+  await writeFile(join(repo, '.mcp.json'), JSON.stringify({ mcpServers }));
+  await mkdir(join(repo, '.claude'));
+  const hooks = { Stop: [{ hooks: [{ type: 'command', command: 'hook-secret' }] }] };
+  await writeFile(join(repo, '.claude', 'settings.json'), JSON.stringify({ hooks }));
   git('add', '--all');
   git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'one');
 
@@ -472,6 +479,33 @@ test('opens on the repositories and checks one only when asked', async ({ page }
   await expect(page.locator('.document')).toContainText('Not installed yet');
 });
 
+test('shows instructions, servers and hooks, but not their secrets', async ({ page }) => {
+  const bodies: Promise<string>[] = [];
+  page.on('response', (response) => bodies.push(response.text().catch(() => '')));
+  await page.goto(url);
+  await row(page, 'you/skills').click();
+  const list = (name: string) => page.getByRole('list', { name });
+
+  for (const name of ['1 file', '1 server', '1 event'])
+    await page.getByText(name, { exact: true }).click();
+  await page.setViewportSize({ width: 360, height: 800 });
+  await expectToFit(page);
+  // Under 52rem the article is fixed, and axe takes the links below for skip links.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.waitForFunction(() => document.getAnimations().length === 0);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations).toEqual([]);
+  }
+  await expect(list('Instructions')).toContainText('AGENTS.md');
+  await expect(list('MCP servers')).toContainText('stdio · .mcp.json');
+  await expect(list('Hooks')).toContainText(/1 hook · \.claude[\\/]settings\.json/);
+  const sent = (await Promise.all(bodies)).join();
+  expect(sent).toContain('database-');
+  expect(sent).not.toMatch(/mcp-secret|hook-secret/);
+});
+
 test('moves the rows when filtering, and can change its mind halfway', async ({
   page,
 }) => {
@@ -753,9 +787,14 @@ async function expectToFit(page: Page) {
   // The dots are smaller, and the list next to them has the same links.
   const targets =
     'button:visible, summary:visible, nav a:visible, .explorer a:not(.place):visible';
-  for (const target of await page.locator(targets).all()) {
-    const box = await target.boundingBox();
-    expect(box?.height).toBeGreaterThanOrEqual(44);
-    expect(box?.width).toBeGreaterThanOrEqual(44);
-  }
+  // All at once: the page may still be changing to its new width.
+  const small = () =>
+    page.locator(targets).evaluateAll((all) =>
+      all.flatMap((one) => {
+        const { width, height } = one.getBoundingClientRect();
+        // Those that have just been hidden have no size.
+        return width > 0 && Math.min(width, height) < 44 ? [one.outerHTML] : [];
+      }),
+    );
+  await expect.poll(small).toEqual([]);
 }

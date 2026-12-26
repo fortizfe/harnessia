@@ -26,6 +26,7 @@ const repository = (name: string, more: Partial<Repository> = {}): Repository =>
   state: { branch: 'main', commit, modified: false },
   skills: [],
   loaded: [],
+  harness: { instructions: [], servers: [], hooks: [] },
   ...more,
 });
 const changes: RepositoryState['changes'] = {

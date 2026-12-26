@@ -1,6 +1,7 @@
 import type { Dirent } from 'node:fs';
 import { lstat, readdir, realpath, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
+import { addHarness } from './addHarness';
 import { addLoaded } from './addLoaded';
 import { addSources } from './addSources';
 import { createSkill } from './createSkill';
@@ -130,6 +131,7 @@ export async function scan(
   const sources = await addSources(sorted, found);
   warnings.push(...sources.warnings);
   warnings.push(...(await addLoaded(sources.repositories, sorted, adapters)));
+  warnings.push(...(await addHarness(sources.repositories, adapters)));
   return {
     agents,
     skills: sorted,
