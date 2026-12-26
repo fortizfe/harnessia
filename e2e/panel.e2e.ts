@@ -18,10 +18,29 @@ let configDir: string;
 let panel: ChildProcess;
 let url: string;
 
-async function addSkill(name: string, description: string) {
+const DOCUMENT = `
+## Usage
+
+| ${'Column '.repeat(3)}| ${'Another '.repeat(3)}| ${'x'.repeat(60)} |
+|---|---|---|
+| a | b | c |
+
+\`\`\`sh
+echo ${'long '.repeat(40)}
+\`\`\`
+
+<script>alert(1)</script> <img src="https://example.com/a.png" onerror="alert(1)">
+
+[bad](javascript:alert(1)) ![remote](https://example.com/b.png) [web](https://example.com)
+`;
+
+async function addSkill(name: string, description: string, body = '') {
   const dir = join(configDir, 'skills', name);
   await mkdir(dir, { recursive: true });
-  await writeFile(join(dir, 'SKILL.md'), `---\ndescription: ${description}\n---\n`);
+  await writeFile(
+    join(dir, 'SKILL.md'),
+    `---\ndescription: ${description}\n---\n${body}`,
+  );
 }
 
 /** One skill in a repository, one declared and the rest of unknown origin. */
@@ -94,7 +113,7 @@ test.beforeAll(async () => {
     'Ship',
   );
   await mkdir(join(home, 'empty'));
-  await addSkill('release-notes', 'Write release notes from the git history');
+  await addSkill('release-notes', 'Write release notes from the git history', DOCUMENT);
   await addSkill('review', `Review a change. ${'A long description. '.repeat(30)}`);
   await addSkill(`unbroken-${'x'.repeat(80)}`, 'A very long name');
   await addOrigins();
@@ -156,7 +175,7 @@ test('filters by scope and changes the search folders', async ({ page }) => {
   await expect(results).toHaveText('4 skills');
   await page.getByRole('combobox', { name: 'Scope' }).selectOption('Project');
   await expect(results).toHaveText('1 skill');
-  await expect(page.getByText('project · app')).toBeVisible();
+  await expect(page.locator('.meta').getByText('project · app')).toBeVisible();
 
   await page.reload();
   await expect(results).toHaveText('4 skills');
@@ -262,4 +281,89 @@ test('says so when the server stops', async ({ page }) => {
 
   await expect(page.getByRole('alert')).toContainText('Is it still running');
   await expect(page.getByRole('heading', { name: 'review' })).toBeVisible();
+});
+
+test('opens a skill, keeps its address and goes back where it was', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 400 });
+  await page.goto(url);
+  const link = page.getByRole('link', { name: 'review', exact: true });
+  await link.scrollIntoViewIfNeeded();
+  const position = await page.evaluate(() => window.scrollY);
+  expect(position).toBeGreaterThan(0);
+
+  await link.click();
+  const title = page.getByRole('heading', { level: 2, name: 'review' });
+  await expect(title).toBeFocused();
+  await page.reload();
+  await expect(title).toBeVisible();
+  await expect(page).toHaveTitle('review · Harnessia');
+
+  await page.goBack();
+  await expect(link).toBeFocused();
+  await page.goForward();
+  await expect(title).toBeVisible();
+  await page.getByRole('link', { name: 'Back to skills' }).click();
+  await expect(link).toBeFocused();
+
+  // Without reloading in between, the position is kept too.
+  await link.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => window.scrollY);
+  await link.click();
+  await expect(title).toBeFocused();
+  await page.goBack();
+  await expect(link).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+});
+
+test('runs and loads nothing from a hostile document', async ({ page }) => {
+  const origins = new Set<string>();
+  let dialogs = 0;
+  page.on('request', (request) => origins.add(new URL(request.url()).origin));
+  page.on('dialog', (dialog) => {
+    dialogs += 1;
+    void dialog.dismiss();
+  });
+  await page.goto(url);
+  await page.getByRole('link', { name: 'release-notes' }).click();
+
+  const document = page.locator('.document');
+  await expect(document).toContainText('<script>alert(1)</script>');
+  await expect(document).toContainText('Image: remote');
+  await expect(document.locator('img, script')).toHaveCount(0);
+  await expect(document.getByRole('link')).toHaveCount(1);
+  await document.getByText('bad').click();
+
+  expect(dialogs).toBe(0);
+  expect([...origins]).toEqual([new URL(url).origin]);
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`the detail has no accessibility violations in ${colorScheme} mode`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto(url);
+    await page.getByRole('link', { name: 'release-notes' }).click();
+    await expect(page.getByRole('table')).toBeVisible();
+
+    const { violations } = await new AxeBuilder({ page }).analyze();
+
+    expect(violations).toEqual([]);
+  });
+}
+
+test('the detail only scrolls tables and code sideways at 360px', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(url);
+  await page.getByRole('link', { name: 'release-notes' }).click();
+  await expect(page.getByRole('table')).toBeVisible();
+
+  const overflow = (selector: string) =>
+    page.locator(selector).evaluate((e) => e.scrollWidth - e.clientWidth);
+  expect(await overflow('html')).toBeLessThanOrEqual(0);
+  expect(await overflow('.document .scroll')).toBeGreaterThan(0);
+  expect(await overflow('.document pre')).toBeGreaterThan(0);
+
+  const back = await page.getByRole('link', { name: 'Back to skills' }).boundingBox();
+  expect(back?.height).toBeGreaterThanOrEqual(44);
 });
