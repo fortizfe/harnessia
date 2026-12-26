@@ -16,6 +16,7 @@ const report: ScanReport = {
     id: `id-${name}`,
     name,
     summary: `about ${name}`,
+    tokens: { listed: 0, name: 0 },
     realPath: `/repo/${name}`,
     installations: [{ path: `/skills/${name}`, agent: 'a', scope: 'personal' as const }],
     origin: { kind: 'unknown' as const },

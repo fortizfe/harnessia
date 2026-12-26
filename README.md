@@ -55,6 +55,17 @@ an organization manages are not taken into account. Harnessia does not read the 
 the other agents, so it only says that a skill is installed. The other list has the skills that the
 repository contains, even if no agent loads them.
 
+**What skills cost** estimates the tokens that the name and description of your skills add to
+every session of Claude Code in that repository. A skill that is off, or that only you can
+call, adds nothing. The chart puts them against how many times each one was used, and marks
+the ones that you have never used and that cost at least the average. Open **Cost of each
+skill** to sort them. Claude Code may show Claude fewer descriptions if you have many skills.
+
+The uses come from `~/.claude.json` (or `$CLAUDE_CONFIG_DIR/.claude.json`), where Claude Code
+counts them for all your projects together. That file also has private data: Harnessia only
+takes `skillUsage` from it. Skills that share a name share their uses. There is no such data
+for the other agents.
+
 **Instructions** are the files that agents read at the start of a session, such as `CLAUDE.md`
 and `AGENTS.md`, with the agents that read each one and its size. They are those of your user
 and of the root of the repository, not those of its subfolders nor the files they import.
@@ -257,7 +268,8 @@ If the skill uses Git LFS, _modified_ can appear without real changes.
           "skill": "3f2a9c1b7d8e4f60",
           "agent": "claude-code",
           "scope": "personal",
-          "state": "on"
+          "state": "on",
+          "tokens": 20
         }
       ],
       "harness": {
@@ -313,6 +325,11 @@ the `plugin` or `folder` they belong to. `state` is `on`, `name-only` (without i
 description), `user-invocable-only` (only when you call it) or `off`, and `decidedBy` is the
 settings file that says so. There is no `state` when that file cannot be read, nor for
 agents other than Claude Code.
+
+`tokens` is an estimate, at 2.7 characters for each token, which is what
+`claude plugin details` gives. In a skill, `listed` is with its description and `name` without
+it; in `loaded`, it is what it adds in its state. `usage` has the `count` and the `lastUsed`
+date of a skill, and `hasUsage` says which agents have that data.
 
 `size` is in bytes. A server or hook of a plugin has the name of the `plugin`, and a server
 has no `type` when Claude Code would not accept its connection.

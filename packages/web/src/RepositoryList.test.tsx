@@ -46,6 +46,7 @@ const spare = {
   id: 'spare',
   name: 'spare',
   summary: '',
+  tokens: { listed: 0, name: 0 },
   realPath: '/code/alpha/skills/spare',
   installations: [],
   origin: { kind: 'unknown' as const },

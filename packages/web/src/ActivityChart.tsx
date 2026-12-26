@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { describeCommits } from './describeCommits';
 import { formatDay } from './formatDay';
+import { roundUp } from './roundUp';
 import { sum } from './sum';
 import { Tooltip } from './Tooltip';
 
@@ -89,11 +90,4 @@ export function ActivityChart({ activity, now }: { activity: number[]; now: stri
       </details>
     </div>
   );
-}
-
-/** The next 5, 10, 20, 50, 100… so that the scale is easy to read. */
-function roundUp(value: number): number {
-  const power = 10 ** Math.floor(Math.log10(value));
-  const step = [1, 2, 5, 10].find((times) => times * power >= value) ?? 10;
-  return Math.max(5, step * power);
 }

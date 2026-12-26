@@ -9,6 +9,7 @@ import { findReasons } from './findReasons';
 import { HarnessParts } from './HarnessParts';
 import { LoadedSkills } from './LoadedSkills';
 import { RepositoryFacts } from './RepositoryFacts';
+import { SkillCosts } from './SkillCosts';
 import { Timeline } from './Timeline';
 import type { Check } from './useChecks';
 
@@ -103,6 +104,12 @@ export function RepositoryDetail(props: Props) {
             </>
           )}
           <LoadedSkills agents={agents} loaded={repository.loaded} skills={allSkills} />
+          <SkillCosts
+            agents={agents}
+            loaded={repository.loaded}
+            skills={allSkills}
+            now={scannedAt}
+          />
           <HarnessParts
             agents={agents}
             harness={repository.harness}

@@ -79,8 +79,8 @@ describe('scan', () => {
     ]);
     expect(both.warnings).toHaveLength(1);
     expect(both.agents).toEqual([
-      { id: 'one', name: 'Test agent', isConfigured: false },
-      { id: 'two', name: 'Two', isConfigured: true },
+      { id: 'one', name: 'Test agent', isConfigured: false, hasUsage: false },
+      { id: 'two', name: 'Two', isConfigured: true, hasUsage: false },
     ]);
   });
 

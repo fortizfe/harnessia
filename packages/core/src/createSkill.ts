@@ -13,12 +13,13 @@ export async function createSkill(
 ): Promise<{ skill: Skill; invalidYaml: boolean } | undefined> {
   const text = await readSkillFile(realPath);
   if (text === undefined) return undefined;
-  const { name, summary, invalidYaml, version } = parseSkill(text, folderName);
+  const { name, summary, invalidYaml, version, tokens } = parseSkill(text, folderName);
   const skill: Skill = {
     id: idOf(realPath),
     name,
     summary,
     realPath,
+    tokens,
     installations: [],
     origin: { kind: 'unknown' },
     version: version ? { value: version, source: 'metadata' } : undefined,

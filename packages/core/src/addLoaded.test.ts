@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { AgentAdapter, SkillRoot } from './model';
+import type { AgentAdapter, LoadedState, SkillRoot } from './model';
 import { scan } from './scan';
 import { git, writeSkill } from './testing';
 
@@ -62,6 +62,19 @@ describe('skills loaded in a repository', () => {
     roots.push({ path: join(base, 'home'), scope: 'personal' });
 
     expect((await loadedIn(app)).loaded).toHaveLength(1);
+  });
+
+  it('cost what the model sees of them in each state', async () => {
+    const roomy = '---\nname: abcdefghi\ndescription: abcdefghijklmnopqr\n---\n';
+    await writeSkill(join(base, 'home', 'mine'), roomy);
+    const costs = [];
+    for (const state of ['on', 'name-only', 'user-invocable-only', 'off', undefined]) {
+      const stateOf = () => ({ state }) as LoadedState;
+      const { loaded } = await loadedIn(app, async () => ({ stateOf, warnings: [] }));
+      costs.push(loaded?.[0]?.tokens);
+    }
+
+    expect(costs).toEqual([10, 4, 0, 0, undefined]);
   });
 
   it('say the folder they are limited to', async () => {

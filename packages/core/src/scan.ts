@@ -15,6 +15,7 @@ import type {
   ScanResult,
   SearchFolder,
   Skill,
+  Usage,
   Warning,
   WarningKind,
 } from './model';
@@ -88,13 +89,24 @@ export async function scan(
   const folders = search.folders.filter((f) => !f.problem).map((f) => f.path);
   const found: string[] = [];
   const agents: Agent[] = [];
+  const usages = new Map<
+    string,
+    (name: string, installation: Installation) => Usage | undefined
+  >();
   const roots: Parameters<typeof mergeRoots>[0] = [];
   for (const adapter of adapters) {
     const located = await adapter.locate(folders);
     found.push(...(located.repositories ?? []));
     warnings.push(...located.warnings);
     const { id, name } = adapter;
-    agents.push({ id, name, isConfigured: located.isConfigured ?? false });
+    const usageOf = await adapter.readUsage?.();
+    if (usageOf) usages.set(id, usageOf);
+    agents.push({
+      id,
+      name,
+      isConfigured: located.isConfigured ?? false,
+      hasUsage: usageOf !== undefined,
+    });
     roots.push(...located.roots.map((root) => ({ agent: adapter.id, root })));
   }
 
@@ -120,6 +132,10 @@ export async function scan(
   const sorted = [...skills.values()].sort(
     (a, b) => compare(a.name, b.name) || compare(a.realPath, b.realPath),
   );
+  for (const skill of sorted) {
+    for (const installation of skill.installations)
+      skill.usage ??= usages.get(installation.agent)?.(skill.name, installation);
+  }
   for (const same of Map.groupBy(sorted, ({ name }) => name).values()) {
     if (same.length < 2) continue;
     // One that cannot be read counts as different.

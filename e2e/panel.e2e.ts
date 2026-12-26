@@ -147,6 +147,12 @@ test.beforeAll(async () => {
   await addSkill('release-notes', 'Write release notes from the git history', DOCUMENT);
   await addSkill('review', `Review a change. ${'A long description. '.repeat(30)}`);
   await addSkill(`unbroken-${'x'.repeat(80)}`, 'A very long name');
+  // Its other keys, such as this one, are private.
+  const usage = { usageCount: 4, lastUsedAt: Date.now() };
+  await writeFile(
+    join(configDir, '.claude.json'),
+    JSON.stringify({ email: 'private@example.com', skillUsage: { review: usage } }),
+  );
   await addOrigins();
   await addCheckable();
   await symlink(
@@ -506,6 +512,32 @@ test('shows instructions, servers and hooks, but not their secrets', async ({ pa
   expect(sent).not.toMatch(/mcp-secret|hook-secret/);
 });
 
+test('shows what skills cost and how much they are used', async ({ page }) => {
+  const bodies: Promise<string>[] = [];
+  page.on('response', (response) => bodies.push(response.text().catch(() => '')));
+  await page.goto(url);
+  await row(page, 'you/skills').click();
+  const costs = page.getByRole('region', { name: 'What skills cost' });
+  await expect(costs).toContainText('tokens in every session');
+  await costs.getByText('Cost of each skill').click();
+  await costs.getByRole('button', { name: 'Uses' }).click();
+  await expect(costs.getByRole('row').nth(1)).toContainText(/review\d+4today/);
+
+  const dots = costs.locator('.plot .cost');
+  await expect(dots).toHaveCount(3);
+  await dots.first().hover();
+  await expect(costs.locator('.tooltip')).toContainText('tokens · ');
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.waitForFunction(() => document.getAnimations().length === 0);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations).toEqual([]);
+  }
+  await page.setViewportSize({ width: 360, height: 800 });
+  await expectToFit(page);
+  expect((await Promise.all(bodies)).join()).not.toContain('private@example.com');
+});
+
 test('moves the rows when filtering, and can change its mind halfway', async ({
   page,
 }) => {
@@ -639,7 +671,7 @@ test('at 360px a repository covers the list and gives the focus back', async ({
   await openLoaded(page);
   await expectToFit(page);
   // The names stay when the agents scroll.
-  const table = page.locator('.loaded');
+  const table = page.locator('.loaded').first();
   const name = table.getByRole('link', { name: 'release-notes' });
   const before = await name.boundingBox();
   await table.evaluate((element) => element.scrollTo(1000, 0));
@@ -666,6 +698,8 @@ test('says why a repository needs attention, until it does not', async ({ page }
   await expect(reasons).toContainText('1 uncommitted change');
   await expect(reasons.getByRole('listitem').last()).toContainText('New long-name-');
   await expectToFit(page);
+  // Under 52rem the article is fixed, and axe takes the links below for skip links.
+  await page.setViewportSize({ width: 1280, height: 800 });
 
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
@@ -675,7 +709,6 @@ test('says why a repository needs attention, until it does not', async ({ page }
   }
 
   await rm(changed);
-  await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole('button', { name: 'Refresh' }).click();
   await expect(reasons).toBeHidden();
   await expect(page.getByRole('button', { name: 'Refresh' })).toBeFocused();
@@ -786,7 +819,7 @@ async function expectToFit(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0);
   // The dots are smaller, and the list next to them has the same links.
   const targets =
-    'button:visible, summary:visible, nav a:visible, .explorer a:not(.place):visible';
+    'button:visible, summary:visible, nav a:visible, .explorer a:not(.place, .cost):visible';
   // All at once: the page may still be changing to its new width.
   const small = () =>
     page.locator(targets).evaluateAll((all) =>

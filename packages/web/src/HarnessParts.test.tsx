@@ -7,8 +7,8 @@ import { HarnessParts } from './HarnessParts';
 afterEach(cleanup);
 
 const agents = [
-  { id: 'claude-code', name: 'Claude Code', isConfigured: true },
-  { id: 'codex', name: 'Codex', isConfigured: true },
+  { id: 'claude-code', name: 'Claude Code', isConfigured: true, hasUsage: false },
+  { id: 'codex', name: 'Codex', isConfigured: true, hasUsage: false },
 ];
 
 const show = (harness: Partial<Harness>) =>

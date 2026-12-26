@@ -1,10 +1,13 @@
 import { isScalar, parseDocument } from 'yaml';
+import { estimateTokens } from './estimateTokens';
+import type { SkillTokens } from './model';
 
 export interface ParsedSkill {
   name: string;
   summary: string;
   invalidYaml: boolean;
   version?: string;
+  tokens: SkillTokens;
   /** The frontmatter as written. */
   metadata?: string;
   body: string;
@@ -20,9 +23,16 @@ export function parseSkill(text: string, folderName: string): ParsedSkill {
   const unclosed = !match && /^---[ \t]*\n/.test(source);
   const body = match ? source.slice(match[0].length) : source;
 
+  const name = asText(data?.name) || folderName;
+  const summary = asText(data?.description) || firstParagraph(body);
+  const isHidden = data?.['disable-model-invocation'] === true;
+
   return {
-    name: asText(data?.name) || folderName,
-    summary: asText(data?.description) || firstParagraph(body),
+    name,
+    summary,
+    tokens: isHidden
+      ? { listed: 0, name: 0 }
+      : estimateTokens(name, summary + asText(data?.when_to_use)),
     invalidYaml: unclosed || frontmatter === null,
     version: frontmatter?.version,
     metadata: match ? (match[1] ?? '') : undefined,

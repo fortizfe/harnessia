@@ -15,6 +15,8 @@ export interface Agent {
   name: string;
   /** It is set up on this machine. */
   isConfigured: boolean;
+  /** It says how much each skill has been used. */
+  hasUsage: boolean;
 }
 
 /** Where projects are looked for. */
@@ -88,6 +90,8 @@ export interface LoadedSkill extends LoadedState {
   plugin?: string;
   /** Inside the repository, when it is only loaded in that folder. */
   folder?: string;
+  /** Estimate of what it adds to every session. Missing when its state is not known. */
+  tokens?: number;
 }
 
 export interface LoadedState {
@@ -146,8 +150,25 @@ export interface Skill {
   origin: Origin;
   /** Missing only when the folder cannot be read. */
   version?: Version;
+  tokens: SkillTokens;
+  /** Missing when no use is recorded. */
+  usage?: Usage;
   /** Hash of its files, when another skill has the same name. */
   content?: string;
+}
+
+/** Estimated tokens that a skill adds to every session of Claude Code. */
+export interface SkillTokens {
+  /** With its description. */
+  listed: number;
+  /** Only its name. */
+  name: number;
+}
+
+/** In all the projects. Skills that share a name share it too. */
+export interface Usage {
+  count: number;
+  lastUsed: string;
 }
 
 /** The content of a SKILL.md, as the API serves it. Untrusted. */
@@ -262,6 +283,10 @@ export interface AgentAdapter {
     hooks?: HookSet[];
     warnings?: Warning[];
   }>;
+  /** Undefined when the agent has no usage data. */
+  readUsage?(): Promise<
+    ((name: string, installation: Installation) => Usage | undefined) | undefined
+  >;
   /** What the settings that apply in a repository say about each skill. */
   readStates?(repository: string): Promise<{
     stateOf(name: string, installation: Installation): LoadedState;
