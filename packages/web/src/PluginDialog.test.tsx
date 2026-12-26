@@ -51,11 +51,14 @@ function Panel() {
       plugins={plugins}
       loaded={[
         { skill: 'a', plugin: 'p@m' } as LoadedSkill,
+        { skill: 'a2', plugin: 'p@m' } as LoadedSkill,
         { skill: 'b' } as LoadedSkill,
       ]}
       skills={
         new Map([
           ['a', { name: 'brought' } as Skill],
+          // Another version, installed for the project.
+          ['a2', { name: 'brought' } as Skill],
           ['b', { name: 'mine' } as Skill],
         ])
       }

@@ -60,9 +60,14 @@ export function PluginStates(props: Props) {
           repository={repository}
           plugin={chosen}
           state={plugins.find(({ name }) => name === chosen.name)?.state}
-          skills={loaded.flatMap(({ plugin, skill }) =>
-            plugin === chosen.name ? (skills.get(skill)?.name ?? []) : [],
-          )}
+          skills={[
+            // It may be installed for the user and for the project.
+            ...new Set(
+              loaded.flatMap(({ plugin, skill }) =>
+                plugin === chosen.name ? (skills.get(skill)?.name ?? []) : [],
+              ),
+            ),
+          ]}
           onRescan={onRescan}
           onClose={() => setChosen(undefined)}
         />

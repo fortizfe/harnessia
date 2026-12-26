@@ -1290,5 +1290,10 @@ dialog dd {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
+  padding: 0.5rem 0;
   overflow-wrap: anywhere;
+}
+
+.switch button {
+  flex-shrink: 0;
 }
