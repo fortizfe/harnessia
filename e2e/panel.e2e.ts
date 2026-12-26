@@ -597,7 +597,7 @@ test('says why a repository needs attention, until it does not', async ({ page }
   const changed = join(home, 'empty', 'checked', `${'long-name-'.repeat(12)}.txt`);
   await writeFile(changed, 'x');
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.goto(`${url}`);
+  await page.goto(url);
   await expect(page.getByRole('heading', { level: 2 })).toContainText('1 of 2');
   await row(page, 'you/checked').click();
   const reasons = page.getByRole('region', { name: 'Needs attention' });
