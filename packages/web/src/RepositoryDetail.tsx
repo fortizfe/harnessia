@@ -1,5 +1,6 @@
 import type { Repository, Skill } from '@harnessia/core';
 import { type RefObject, useLayoutEffect, useRef } from 'react';
+import { ActivityChart } from './ActivityChart';
 import { sessionKey } from './api';
 import { CheckStatus } from './CheckStatus';
 import { RepositoryFacts } from './RepositoryFacts';
@@ -66,7 +67,16 @@ export function RepositoryDetail(props: Props) {
           {!repository.state && !gitMissing && (
             <p className="attention">Git could not read this repository.</p>
           )}
-          <RepositoryFacts repository={repository} />
+          {repository.state?.commit && (
+            <>
+              <h4>Commits per week</h4>
+              {repository.state.activity ? (
+                <ActivityChart activity={repository.state.activity} now={scannedAt} />
+              ) : (
+                <p className="count">Commits could not be counted.</p>
+              )}
+            </>
+          )}
           <h4>{describeCount(skills.length)}</h4>
           {dated.length > 0 && <Timeline items={dated} now={scannedAt} />}
           {skills.length > 0 && (
@@ -87,6 +97,7 @@ export function RepositoryDetail(props: Props) {
               ))}
             </ul>
           )}
+          <RepositoryFacts repository={repository} />
         </>
       )}
     </article>

@@ -9,6 +9,7 @@ import { zoneOf } from './placeDots';
 import { RepositoryDetail } from './RepositoryDetail';
 import { RepositoryRow } from './RepositoryRow';
 import { StatusLegend } from './StatusLegend';
+import { sum } from './sum';
 import { Timeline } from './Timeline';
 import { useChecks } from './useChecks';
 
@@ -22,6 +23,7 @@ export function RepositoryList({ report, open }: Props) {
   const { checkOf, check, checkAll, checkingAll, announcement } = useChecks();
   const [onlyAttention, setOnlyAttention] = useState(false);
   const [zone, setZone] = useState<number>();
+  const [mostActive, setMostActive] = useState(false);
   const list = useRef<HTMLUListElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const lastOpen = useRef(open);
@@ -40,7 +42,8 @@ export function RepositoryList({ report, open }: Props) {
   const skills = new Map(
     [...report.skills, ...report.availableSkills].map((skill) => [skill.id, skill]),
   );
-  const repositories = report.repositories.toSorted(byLastCommit);
+  const byDate = report.repositories.toSorted(byLastCommit);
+  const repositories = mostActive ? byDate.toSorted(byActivity) : byDate;
   const readable = repositories.filter((repository) => repository.state);
   const pending = repositories.filter((one) => needsAttention(one, checkOf(one)));
   // A filter without its control on screen could not be removed.
@@ -52,7 +55,7 @@ export function RepositoryList({ report, open }: Props) {
     .filter((one) => zone === undefined || !hasTimeline || isInZone(one));
   const current = open ? repositories.find(({ id }) => id === open) : shown[0];
 
-  const dots = repositories.flatMap((repository) => {
+  const dots = byDate.flatMap((repository) => {
     const { id, name, state } = repository;
     if (!state?.commit) return [];
     const progress = checkOf(repository);
@@ -131,10 +134,27 @@ export function RepositoryList({ report, open }: Props) {
               >
                 Needs attention ({pending.length})
               </button>
+              <div className="filter">
+                <label htmlFor="sort">Sort by</label>
+                <select
+                  id="sort"
+                  value={String(mostActive)}
+                  onChange={({ target }) =>
+                    moveItems(list.current, () => setMostActive(target.value === 'true'))
+                  }
+                >
+                  <option value="false">Latest commit</option>
+                  <option value="true">Most active</option>
+                </select>
+              </div>
               <p className="count" role="status" aria-label="Shown">
                 {describeShown(shown.length)}
               </p>
             </div>
+            <p className="count">
+              Next to each repository, its commits per week in the last year. Each one has
+              its own scale.
+            </p>
           </>
         )}
       </div>
@@ -175,6 +195,10 @@ export function RepositoryList({ report, open }: Props) {
 
 const timeOf = ({ state }: Repository) =>
   state?.commit ? Date.parse(state.commit.date) : 0;
+
+const totalOf = ({ state }: Repository) => (state?.activity ? sum(state.activity) : -1);
+
+const byActivity = (a: Repository, b: Repository) => totalOf(b) - totalOf(a);
 
 const byLastCommit = (a: Repository, b: Repository) => timeOf(b) - timeOf(a);
 

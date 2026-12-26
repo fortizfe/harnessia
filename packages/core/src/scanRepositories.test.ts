@@ -57,6 +57,7 @@ describe('repositories of a scan', () => {
           subject: 'change',
         },
         modified: false,
+        activity: expect.any(Array),
       },
       skills: [],
     });

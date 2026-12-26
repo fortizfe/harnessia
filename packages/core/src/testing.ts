@@ -24,11 +24,12 @@ export async function writeSkill(dir: string, content = '---\ndescription: d\n--
 /** Plain git, without the protections of `runGit` nor the settings of this machine. */
 export function git(dir: string, ...args: string[]): string {
   const env = {
+    GIT_COMMITTER_DATE: '2026-01-02T03:04:05Z',
+    // A test may set another date.
     ...process.env,
     // Not os.devNull: git cannot open the name that Windows gives it.
     GIT_CONFIG_GLOBAL: '/dev/null',
     GIT_CONFIG_NOSYSTEM: '1',
-    GIT_COMMITTER_DATE: '2026-01-02T03:04:05Z',
   };
   const identity = ['-c', 'user.name=t', '-c', 'user.email=t@example.com'];
   return execFileSync('git', ['-C', dir, ...identity, ...args], {

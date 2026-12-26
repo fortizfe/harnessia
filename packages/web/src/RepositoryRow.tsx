@@ -2,6 +2,7 @@ import type { Repository } from '@harnessia/core';
 import { sessionKey } from './api';
 import { describeProgress } from './describeProgress';
 import { formatAge } from './formatAge';
+import { Sparkline } from './Sparkline';
 import { StatusDot } from './StatusDot';
 import type { Check } from './useChecks';
 
@@ -42,6 +43,7 @@ export function RepositoryRow({
           <strong>{name}</strong>{' '}
           <span className="note">{facts.filter(Boolean).join(' · ')}</span>
         </span>
+        {state?.activity && <Sparkline activity={state.activity} />}
       </a>
     </li>
   );

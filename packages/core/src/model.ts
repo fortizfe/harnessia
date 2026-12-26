@@ -39,6 +39,11 @@ export interface RepositoryState {
   commit?: { id: string; date: string; subject: string };
   /** There are changes that are not committed. Missing when git could not look. */
   modified?: boolean;
+  /**
+   * Commits of the current branch in each of the last 52 weeks, oldest first. Missing
+   * when they cannot all be counted, as in a shallow clone.
+   */
+  activity?: number[];
 }
 
 /** What asking the remote of a repository says. */
