@@ -75,6 +75,7 @@ async function readRepositories(roots: Map<string, Skill[]>) {
       name: basename(root),
       path: root,
       skills: installed.map((skill) => skill.id),
+      loaded: [],
     };
     repositories.push(repository);
     if (problem) return;

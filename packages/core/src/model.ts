@@ -30,7 +30,34 @@ export interface Repository {
   state?: RepositoryState;
   /** Ids of its skills, installed or not. */
   skills: string[];
+  /** What the agents load when they work in it, wherever it is installed. */
+  loaded: LoadedSkill[];
 }
+
+/** A skill that an agent loads in a repository, once for each installation. */
+export interface LoadedSkill extends LoadedState {
+  /** Id of the skill. */
+  skill: string;
+  agent: string;
+  scope: Scope;
+  /** Name of the plugin that brings it. */
+  plugin?: string;
+  /** Inside the repository, when it is only loaded in that folder. */
+  folder?: string;
+}
+
+export interface LoadedState {
+  /** Missing when it is not known. */
+  state?: SkillState;
+  /** The settings file that says so, or the damaged one that could. */
+  decidedBy?: string;
+}
+
+/**
+ * `name-only` hides the description from the model, and `user-invocable-only` the whole
+ * skill, which the user can still call.
+ */
+export type SkillState = 'on' | 'name-only' | 'user-invocable-only' | 'off';
 
 export interface RepositoryState {
   /** Missing when no branch is checked out. */
@@ -177,6 +204,11 @@ export interface AgentAdapter {
     warnings: Warning[];
     /** Git repositories met while looking. */
     repositories?: string[];
+  }>;
+  /** What the settings that apply in a repository say about each skill. */
+  readStates?(repository: string): Promise<{
+    stateOf(name: string, installation: Installation): LoadedState;
+    warnings: Warning[];
   }>;
 }
 

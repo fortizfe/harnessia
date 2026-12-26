@@ -25,6 +25,7 @@ const repository = (name: string, more: Partial<Repository> = {}): Repository =>
   url: `https://github.com/you/${name}.git`,
   state: { branch: 'main', commit, modified: false },
   skills: [],
+  loaded: [],
   ...more,
 });
 const changes: RepositoryState['changes'] = {
