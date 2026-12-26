@@ -31,7 +31,8 @@ The panel opens on your repositories. In every view, **Search folders** says whe
 Harnessia looks for projects and **Warnings** what it could not read. Press **Refresh**,
 or come back to the tab, to scan again.
 
-Add `--json` to print the scan in the terminal instead.
+Add `--json` to print the scan in the terminal instead, or `--report` to
+[write a report](#a-report-to-share).
 
 ## Repositories and updates
 
@@ -279,6 +280,23 @@ A skill is content you may not have written, so Harnessia only shows it:
 - Only `http` and `https` links work, and they open in another tab. Other links, such as
   relative ones, appear as plain text.
 
+## A report to share
+
+`harnessia --report` writes `harnessia-report-<date>.html` in the folder you run it from, and
+does not open the panel. It has:
+
+- The skills that Claude Code loads and that you have never used, with the tokens each one adds
+  to every session. A skill you have just installed is there too, so look before you remove it.
+- What the skills of each repository cost in every session, which is
+  [an estimate](#repositories-and-updates).
+- The skills and plugins that you have more than once.
+- What is not known, such as the uses of agents that do not record them.
+
+It is one page that needs nothing else, runs nothing and does not use the network. **It has the
+names of your repositories and skills**, but not their folders, your user or any address.
+Harnessia never replaces a file: if you have a report of today, move it first. If you run it
+inside a repository, take care not to commit it.
+
 ## Which skills it finds
 
 | Scope    | Where they are                                                                                            |
@@ -506,7 +524,8 @@ Problems never stop the scan. They are listed under `warnings`:
 date](#bringing-a-project-up-to-date), it updates a plugin or
   turns it on or off [through Claude Code itself](#a-plugin-in-several-versions), and it
   [turns a skill on or off](#turning-a-skill-or-a-plugin-on-or-off) in your own settings of
-  one repository. The only other file it writes is its own list of search folders.
+  one repository. The only other files it writes are its own configuration and the
+  [report](#a-report-to-share) you ask for.
 - It never runs anything found in a skill, nor the hooks, MCP servers, filters or other
   commands that a repository or a plugin sets up. It never shows those commands either.
 - It never shows passwords or tokens kept in the address of a remote.

@@ -67,7 +67,9 @@ async function writeReport() {
     return;
   }
   if (result.skills.length === 0) {
-    const searched = result.folders.map(({ path }) => `\n  ${path}`);
+    const searched = result.folders.flatMap(({ path, problem }) =>
+      problem ? [] : `\n  ${path}`,
+    );
     console.log(`No skills were found. Harnessia looked in:${searched.join('')}`);
   }
   console.log(

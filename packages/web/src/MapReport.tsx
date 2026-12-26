@@ -1,9 +1,7 @@
+import { formatMoment } from '@harnessia/core/formatMoment';
 import { describeSummary } from './describeSummary';
 import { MapTable } from './MapTable';
 import type { TeamReport } from './toReport';
-
-const formatDate = (date: string) =>
-  `${new Date(date).toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' })} UTC`;
 
 /** The map as a page of its own, for who does not have Harnessia. */
 export function MapReport({ report }: { report: TeamReport }) {
@@ -12,12 +10,12 @@ export function MapReport({ report }: { report: TeamReport }) {
     <main>
       <h1>Who follows {base.name}</h1>
       <p>
-        Scanned on <time dateTime={scannedAt}>{formatDate(scannedAt)}</time>.
+        Scanned on <time dateTime={scannedAt}>{formatMoment(scannedAt)}</time>.
         {base.commit && (
           <>
             {' '}
             Compared with the commit <code>{base.commit.id}</code> of the base, from{' '}
-            <time dateTime={base.commit.date}>{formatDate(base.commit.date)}</time>.
+            <time dateTime={base.commit.date}>{formatMoment(base.commit.date)}</time>.
           </>
         )}
       </p>

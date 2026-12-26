@@ -1,3 +1,4 @@
+import { formatMoment } from '@harnessia/core/formatMoment';
 import { toPage } from '@harnessia/core/toPage';
 import { escapeHtml } from './escapeHtml';
 import type { HarnessReport } from './summarize';
@@ -82,15 +83,11 @@ ${repeats}`;
 
 /** The report as a page of its own. */
 export function toReportHtml(report: HarnessReport): string {
-  const date = new Date(report.scannedAt).toLocaleDateString('en-GB', {
-    dateStyle: 'long',
-    timeZone: 'UTC',
-  });
   return toPage(
     'Harness report',
     `<main>
 <h1>What this harness costs</h1>
-<p>Scanned on <time datetime="${escapeHtml(report.scannedAt)}">${date}</time> with Harnessia.</p>
+<p>Scanned on <time datetime="${escapeHtml(report.scannedAt)}">${formatMoment(report.scannedAt)}</time> with Harnessia.</p>
 ${describe(report)}
 ${describeUnknown(report)}
 </main>`,

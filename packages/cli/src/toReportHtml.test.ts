@@ -24,7 +24,7 @@ it('says what is not used, what it costs and what is repeated', () => {
   const page = open();
 
   for (const one of [
-    '26 December 2026',
+    '26 December 2026 at 10:00 UTC',
     'up to 3,000 tokens',
     '1,200 of them',
     '<script>alert("1")</script>',

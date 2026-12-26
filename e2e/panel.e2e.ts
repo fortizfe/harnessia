@@ -100,11 +100,12 @@ async function gitOnlyPath(): Promise<string> {
   return bin;
 }
 
-async function startPanel(): Promise<{ child: ChildProcess; url: string }> {
+/** What the command runs with: nothing of who runs the tests. */
+async function ownHome() {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([key]) => key.toUpperCase() !== 'PATH'),
   );
-  const child = spawn(process.execPath, [resolve('packages/cli/dist/main.js')], {
+  return {
     env: {
       ...env,
       PATH: await gitOnlyPath(),
@@ -114,7 +115,13 @@ async function startPanel(): Promise<{ child: ChildProcess; url: string }> {
       CLAUDE_CONFIG_DIR: configDir,
     },
     cwd: join(home, 'empty'),
-  });
+  };
+}
+
+const command = resolve('packages/cli/dist/main.js');
+
+async function startPanel(): Promise<{ child: ChildProcess; url: string }> {
+  const child = spawn(process.execPath, [command], await ownHome());
   const found = await new Promise<string>((done, fail) => {
     child.stdout?.on('data', (chunk) => {
       const match = /http:\/\/127\.0\.0\.1:\d+\/#[\w-]+/.exec(String(chunk));
@@ -859,6 +866,35 @@ async function expectReport(page: Page, file: string) {
   expect(asked).toEqual([address]);
   await report.close();
 }
+
+test('writes a report that anybody can open', async ({ page }) => {
+  const said = execFileSync(process.execPath, [command, '--report'], {
+    ...(await ownHome()),
+    encoding: 'utf8',
+  });
+  const file = /The report is in (.*)/.exec(said)?.[1]?.trim() ?? '';
+  const asked: string[] = [];
+  page.on('request', (request) => asked.push(request.url()));
+  const address = pathToFileURL(file).href;
+  await page.goto(address);
+
+  const unused = page.getByRole('table', { name: 'Never used' });
+  await expect(unused.getByRole('row', { name: /release-notes/ })).toBeVisible();
+  await expect(unused.getByRole('row', { name: /^review/ })).toHaveCount(0);
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  }
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expectToFit(page);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.emulateMedia({ media: 'print' });
+  await expect(
+    page.getByRole('columnheader', { name: 'Skill', exact: true }),
+  ).toBeVisible();
+  expect(asked).toEqual([address]);
+  await rm(file);
+});
 
 test('chooses the base of the team and starts from it', async ({ page }) => {
   const root = join(configDir, 'repo');
