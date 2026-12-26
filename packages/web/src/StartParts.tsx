@@ -1,10 +1,5 @@
 import type { StartPart } from '@harnessia/core';
-
-const KINDS = [
-  ['skill', 'Skills'],
-  ['plugin', 'Plugins'],
-  ['server', 'MCP servers'],
-] as const;
+import { PART_KINDS } from './partKinds';
 
 interface Props {
   parts: StartPart[];
@@ -15,7 +10,7 @@ interface Props {
 /** What can be taken, and why the rest cannot. */
 export function StartParts({ parts, chosen, onChange }: Props) {
   if (parts.length === 0) return <p>It has nothing to take.</p>;
-  return KINDS.map(([kind, label]) => {
+  return PART_KINDS.map(([kind, label]) => {
     const some = parts.filter((part) => part.kind === kind);
     if (some.length === 0) return null;
     return (

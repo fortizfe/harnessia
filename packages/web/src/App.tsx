@@ -5,6 +5,8 @@ import { RepositoryList } from './RepositoryList';
 import { Skeleton } from './Skeleton';
 import { SkillDetail } from './SkillDetail';
 import { SkillList } from './SkillList';
+import { TeamView } from './TeamView';
+import { useChecks } from './useChecks';
 import { useScan } from './useScan';
 import { useView } from './useView';
 import { ViewNav } from './ViewNav';
@@ -15,10 +17,11 @@ const placeOf = (view: string) => (view.startsWith('repo/') ? '' : view);
 
 export function App() {
   const { report, loading, error, refresh, rescan, changeFolder } = useScan();
+  const checks = useChecks();
   const positions = useRef(new Map<string, number>());
   const view = useView((from) => positions.current.set(placeOf(from), window.scrollY));
   const place = placeOf(view);
-  const id = place === 'skills' ? '' : place;
+  const id = place === 'skills' || place === 'team' ? '' : place;
   /** The view on screen, or the one the open skill was chosen from. */
   const list = useRef('');
   if (!id) list.current = view;
@@ -98,12 +101,16 @@ export function App() {
             <div hidden={place !== ''}>
               <RepositoryList
                 report={report}
+                checks={checks}
                 onRescan={rescan}
                 open={/^repo\/(.+)/.exec(list.current)?.[1]}
               />
             </div>
             <div hidden={view !== 'skills'}>
               <SkillList report={report} />
+            </div>
+            <div hidden={view !== 'team'}>
+              <TeamView report={report} checks={checks} onRescan={rescan} />
             </div>
           </>
         )}

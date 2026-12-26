@@ -28,8 +28,9 @@ export const starter = {
     source: Repository,
     target: Repository,
     skills: Skill[],
+    isBase: boolean,
   ): Promise<StartPart[]> {
-    const parts = await listParts(source, target, skills);
+    const parts = await listParts(source, target, skills, isBase);
     return parts.map(({ reference, server, ...part }) => part);
   },
 
@@ -38,11 +39,12 @@ export const starter = {
     source: Repository,
     target: Repository,
     skills: Skill[],
+    isBase: boolean,
     chosen: { parts: unknown; agents: unknown },
   ): Promise<StartPlan | { problem: string; output?: string }> {
     const ids = new Set(Array.isArray(chosen.parts) ? chosen.parts : []);
     const agents = Array.isArray(chosen.agents) ? chosen.agents.map(String) : [];
-    const all = await listParts(source, target, skills);
+    const all = await listParts(source, target, skills, isBase);
     const parts = all.filter(({ id, reason }) => ids.has(id) && !reason);
     const steps =
       parts.length === ids.size ? planStart(parts, agents, target.path) : undefined;

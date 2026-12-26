@@ -1,23 +1,20 @@
-import { mkdir, readFile, realpath, stat } from 'node:fs/promises';
-import { dirname, isAbsolute, join } from 'node:path';
+import { realpath, stat } from 'node:fs/promises';
+import { isAbsolute, join } from 'node:path';
 import { isInside } from './isInside';
 import type { SearchFolder, Warning } from './model';
-import { writeSafely } from './writeSafely';
+import type { Settings } from './settings';
 
 // biome-ignore format: one line reads better
 const USUAL = ['Repositories', 'Projects', 'Developer', 'dev', 'code', 'src', 'git', 'workspace'];
 
-/**
- * The folders to look for projects in. `file` is the configuration of Harnessia.
- */
+/** The folders to look for projects in. */
 export function createSearchFolders(options: {
   home: string;
   /** The folder the command runs in. */
   current: string;
-  file: string;
+  settings: Settings;
 }) {
-  const { home, file } = options;
-  let saving: Promise<unknown> = Promise.resolve();
+  const { home, settings } = options;
 
   /** Gives the real path of a folder inside the home, or the reason to refuse it. */
   async function check(typed: string): Promise<{ path: string } | { problem: string }> {
@@ -40,23 +37,13 @@ export function createSearchFolders(options: {
   }
 
   async function readSaved(): Promise<{ paths: string[]; warnings: Warning[] }> {
-    let text: string | undefined;
-    try {
-      text = await readFile(file, 'utf8');
-      const folders: unknown = JSON.parse(text)?.folders;
-      if (Array.isArray(folders) && folders.every((path) => typeof path === 'string')) {
-        return { paths: folders, warnings: [] };
-      }
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-        return { paths: await findUsual(), warnings: [] };
-      }
-    }
+    const { saved, isDamaged } = await settings.read();
+    if (!isDamaged) return { paths: saved.folders ?? (await findUsual()), warnings: [] };
     const message =
       'The configuration of Harnessia is not valid. The usual folders are used.';
     return {
       paths: await findUsual(),
-      warnings: [{ kind: 'invalid-config', paths: [file], message }],
+      warnings: [{ kind: 'invalid-config', paths: [settings.file], message }],
     };
   }
 
@@ -85,18 +72,6 @@ export function createSearchFolders(options: {
     return [...new Set(paths)].sort();
   }
 
-  /** One change at a time, so that none is lost. */
-  function change<T>(edit: () => Promise<T>): Promise<T> {
-    const result = saving.then(edit);
-    saving = result.catch(() => {});
-    return result;
-  }
-
-  async function save(folders: string[]) {
-    await mkdir(dirname(file), { recursive: true });
-    await writeSafely(file, `${JSON.stringify({ folders }, null, 2)}\n`);
-  }
-
   return {
     async list(): Promise<{ folders: SearchFolder[]; warnings: Warning[] }> {
       const { folders, warnings } = await readFolders();
@@ -111,20 +86,20 @@ export function createSearchFolders(options: {
 
     /** Gives the reason when the folder is refused. */
     add(typed: string): Promise<string | undefined> {
-      return change(async () => {
+      return settings.change(async (save) => {
         const result = await check(typed);
         if ('problem' in result) return result.problem;
         const paths = (await readFolders()).folders.map((folder) => folder.path);
         if (paths.includes(result.path)) return 'This folder is already in the list.';
-        await save([...paths, result.path]);
+        await save({ folders: [...paths, result.path] });
         return undefined;
       });
     },
 
     remove(path: string): Promise<void> {
-      return change(async () => {
+      return settings.change(async (save) => {
         const paths = (await readFolders()).folders.map((folder) => folder.path);
-        await save(paths.filter((saved) => saved !== path));
+        await save({ folders: paths.filter((saved) => saved !== path) });
       });
     },
   };

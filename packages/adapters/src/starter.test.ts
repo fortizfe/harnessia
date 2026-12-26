@@ -106,7 +106,12 @@ describe('list', () => {
     });
     const skills = ['known', 'there', 'off', 'plugged'].map((id) => declared(id, id));
 
-    const parts = await starter.list(source, target, [...skills, declared('unknown')]);
+    const parts = await starter.list(
+      source,
+      target,
+      [...skills, declared('unknown')],
+      false,
+    );
 
     const reason = expect.any(String);
     expect(parts).toEqual([
@@ -168,7 +173,7 @@ esac
     // Such as the registry of a company.
     await write('home/config.json', '{}');
 
-    const plan = await starter.rehearse(source(), target(), skills(), chosen);
+    const plan = await starter.rehearse(source(), target(), skills(), false, chosen);
 
     const folder = join(base, 'app');
     const install = ['apm', 'install', '--target', 'claude,codex'];
@@ -193,7 +198,7 @@ esac
   it('sees what is already in the place of a new file', async () => {
     await write('app/.claude/skills/known/SKILL.md', 'mine');
 
-    const plan = await starter.rehearse(source(), target(), skills(), chosen);
+    const plan = await starter.rehearse(source(), target(), skills(), false, chosen);
 
     expect(plan).toMatchObject({
       files: [{ path: '.claude/skills/known/SKILL.md', state: 'taken' }, {}, {}],
@@ -202,13 +207,15 @@ esac
 
   it('gives the reason of APM, and refuses what was not offered', async () => {
     vi.stubEnv('APM_FAIL', 'Blocked by the security scan');
-    expect(await starter.rehearse(source(), target(), skills(), chosen)).toMatchObject({
+    expect(
+      await starter.rehearse(source(), target(), skills(), false, chosen),
+    ).toMatchObject({
       problem: 'Blocked by the security scan',
     });
 
     for (const parts of [['skill other'], [], 'skill known'])
       expect(
-        await starter.rehearse(source(), target(), skills(), { ...chosen, parts }),
+        await starter.rehearse(source(), target(), skills(), false, { ...chosen, parts }),
       ).toEqual({ problem: expect.stringContaining('Choose again') });
   });
 
@@ -221,7 +228,7 @@ esac
   });
 
   it('runs in the repository and finds what it left', async () => {
-    const plan = await starter.rehearse(source(), target(), skills(), chosen);
+    const plan = await starter.rehearse(source(), target(), skills(), false, chosen);
     if ('problem' in plan) throw new Error(plan.problem);
     const folder = join(base, 'app');
 

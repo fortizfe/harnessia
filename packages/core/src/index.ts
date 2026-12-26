@@ -7,4 +7,5 @@ export { publicUrl, repositoryName } from './publicUrl';
 export * from './readSkillDocument';
 export * from './scan';
 export * from './searchFolders';
+export * from './settings';
 export * from './writeSafely';

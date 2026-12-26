@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createSearchFolders } from './searchFolders';
+import { createSettings } from './settings';
 
 let base: string;
 let home: string;
@@ -32,7 +33,7 @@ beforeEach(async () => {
 afterEach(() => rm(base, { recursive: true, force: true }));
 
 const open = (current = join(home, 'docs')) =>
-  createSearchFolders({ home, current, file });
+  createSearchFolders({ home, current, settings: createSettings(file) });
 const paths = async (folders = open()) =>
   (await folders.list()).folders.map((f) => f.path);
 const docs = () => join(home, 'docs');

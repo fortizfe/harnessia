@@ -17,13 +17,21 @@ interface Props {
   repository: Repository;
   /** Those to start from. */
   others: Repository[];
+  base?: string;
   agents: Agent[];
   onRescan: () => Promise<void>;
   onClose: () => void;
 }
 
 /** Chooses what to take from another repository, reviews what it does and does it. */
-export function StartDialog({ repository, others, agents, onRescan, onClose }: Props) {
+export function StartDialog({
+  repository,
+  others,
+  base,
+  agents,
+  onRescan,
+  onClose,
+}: Props) {
   const [phase, setPhase] = useState<
     'choose' | 'rehearsing' | 'review' | 'running' | 'done'
   >('choose');
@@ -152,7 +160,7 @@ export function StartDialog({ repository, others, agents, onRescan, onClose }: P
               </option>
               {others.map(({ id, name }) => (
                 <option key={id} value={id}>
-                  {name}
+                  {id === base ? `${name} (team base)` : name}
                 </option>
               ))}
             </select>

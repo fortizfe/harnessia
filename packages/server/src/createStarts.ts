@@ -9,11 +9,17 @@ import type {
 
 export interface Starter {
   findProblem: () => Promise<string | undefined>;
-  list: (source: Repository, target: Repository, skills: Skill[]) => Promise<StartPart[]>;
+  list: (
+    source: Repository,
+    target: Repository,
+    skills: Skill[],
+    isBase: boolean,
+  ) => Promise<StartPart[]>;
   rehearse: (
     source: Repository,
     target: Repository,
     skills: Skill[],
+    isBase: boolean,
     chosen: { parts: unknown; agents: unknown },
   ) => Promise<StartPlan | { problem: string; output?: string }>;
   isStarted: (repository: string) => Promise<boolean>;

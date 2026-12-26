@@ -24,6 +24,8 @@ interface Props {
   allSkills: Map<string, Skill>;
   agents: Agent[];
   repositories: Repository[];
+  /** Id of the base of the team. */
+  base?: string;
   gitMissing: boolean;
   check?: Check;
   onCheck: (repository: Repository) => void;
@@ -39,6 +41,7 @@ export function RepositoryDetail(props: Props) {
     allSkills,
     agents,
     repositories,
+    base,
     gitMissing,
     check,
     onCheck,
@@ -113,6 +116,7 @@ export function RepositoryDetail(props: Props) {
             key={`start ${repository.id}`}
             repository={repository}
             repositories={repositories}
+            base={base}
             agents={agents}
             onRescan={onRescan}
           />

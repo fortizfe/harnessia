@@ -10,6 +10,8 @@ export type Check =
   | { pending: 'waiting' | 'checking' }
   | { result?: RemoteCheck; error?: string; at: string };
 
+export type Checks = ReturnType<typeof useChecks>;
+
 /** A result only holds while the branch and commit it compared are the same. */
 const stateOf = ({ state }: Repository) => `${state?.branch} ${state?.commit?.id}`;
 
