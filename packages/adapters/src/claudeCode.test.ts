@@ -275,3 +275,20 @@ describe('synced skills', () => {
     ]);
   });
 });
+
+describe('repositories', () => {
+  it('are found in the search folders, also as a .git file and one inside another', async () => {
+    await mkdir(join(code, 'app', '.git'), { recursive: true });
+    await write(join(code, 'app', 'sub', '.git'), 'gitdir: ../.git/modules/sub');
+    await mkdir(join(code, 'group', 'lib', '.git'), { recursive: true });
+    await mkdir(join(code, 'node_modules', 'dep', '.git'), { recursive: true });
+    await mkdir(join(code, 'plain'), { recursive: true });
+    await symlink(join(code, 'app'), join(code, 'linked'), 'junction');
+
+    expect((await locate(code)).repositories).toEqual([
+      join(code, 'app'),
+      join(code, 'app', 'sub'),
+      join(code, 'group', 'lib'),
+    ]);
+  });
+});

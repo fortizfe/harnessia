@@ -12,14 +12,16 @@ const SKIPPED = new Set([
 const BATCH = 256;
 
 /**
- * Folders with their own `.claude/skills`, at any depth and without following links.
+ * Folders with their own `.claude/skills` and git repositories, at any depth and without
+ * following links.
  * shortcut: it only looks for `.claude`; share the walk when a second agent needs one.
  */
 export async function findProjects(
   folders: string[],
   config: string,
-): Promise<{ found: string[]; warnings: Warning[] }> {
+): Promise<{ found: string[]; repositories: string[]; warnings: Warning[] }> {
   const found: string[] = [];
+  const repositories: string[] = [];
   const unreadable: string[] = [];
   // Real paths, like those of the search folders.
   const own = await realpath(config).catch(() => config);
@@ -44,6 +46,8 @@ export async function findProjects(
             return;
           }
           for (const entry of entries) {
+            // A folder, or a file in worktrees and submodules.
+            if (entry.name === '.git' && !entry.isSymbolicLink()) repositories.push(path);
             if (!entry.isDirectory() || SKIPPED.has(entry.name)) continue;
             const child = join(path, entry.name);
             if (skipped.has(child)) continue;
@@ -68,6 +72,7 @@ export async function findProjects(
   const paths = unreadable.sort().slice(0, 3);
   return {
     found: found.sort(),
+    repositories: repositories.sort(),
     warnings: count > 0 ? [{ kind: 'unreadable', paths, message }] : [],
   };
 }

@@ -29,6 +29,10 @@ export const claudeCode: AgentAdapter = {
       ...accounts.map((name) => ({ path: join(synced, name), scope: 'synced' as const })),
       ...syncedPlugins,
     ];
-    return { roots, warnings: [...projects.warnings, ...installed.warnings] };
+    return {
+      roots,
+      repositories: projects.repositories,
+      warnings: [...projects.warnings, ...installed.warnings],
+    };
   },
 };

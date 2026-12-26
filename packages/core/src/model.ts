@@ -92,7 +92,12 @@ export type WarningKind =
 export interface AgentAdapter {
   id: string;
   /** `folders` are the ones to look for projects in. */
-  locate(folders: string[]): Promise<{ roots: SkillRoot[]; warnings: Warning[] }>;
+  locate(folders: string[]): Promise<{
+    roots: SkillRoot[];
+    warnings: Warning[];
+    /** Git repositories met while looking. */
+    repositories?: string[];
+  }>;
 }
 
 /** A folder that holds skills. */
