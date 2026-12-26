@@ -1,4 +1,5 @@
 import type { Base, PartState, Repository, StartPart } from '@harnessia/core';
+import { shareableName } from '@harnessia/core/shareableName';
 import { followsBase } from './followsBase';
 
 /** What is said of a part of the base in a repository. Up to date when it is only a name. */
@@ -26,12 +27,6 @@ export interface TeamReport {
   }[];
 }
 
-/** Without a remote it is that of its folder, which in a home is the user. */
-const nameOf = (repository?: Repository) =>
-  /^(\/Users|\/home|[A-Z]:\\Users)[\\/][^\\/]+$/i.test(repository?.path ?? '')
-    ? 'Home folder'
-    : (repository?.name ?? '');
-
 /** Copies one by one the fields that can leave this computer: no paths, users or keys. */
 export function toReport(
   base: Base,
@@ -43,7 +38,7 @@ export function toReport(
   const own = byId.get(base.repository ?? '');
   const commit = own?.state?.commit;
   const projects = base.projects.map((project) => ({
-    name: nameOf(byId.get(project.repository)),
+    name: shareableName(byId.get(project.repository)),
     followsBase: followsBase(project),
     ...(project.problem && { problem: project.problem }),
     parts: project.parts.map(({ part, isMissing, outdated, modified, unknown }) => ({

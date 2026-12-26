@@ -1,7 +1,7 @@
+import type { SkillCost } from '@harnessia/core/measureCosts';
 import { useCallback, useRef, useState } from 'react';
 import { sessionKey } from './api';
 import { describeUses } from './describeUses';
-import type { SkillCost } from './measureCosts';
 import { NEVER, placeCosts, SPOT } from './placeCosts';
 import { Tooltip } from './Tooltip';
 import { useWidth } from './useWidth';

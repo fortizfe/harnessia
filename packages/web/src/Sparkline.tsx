@@ -1,5 +1,5 @@
+import { sum } from '@harnessia/core/sum';
 import { describeCommits } from './describeCommits';
-import { sum } from './sum';
 
 const HEIGHT = 30;
 
