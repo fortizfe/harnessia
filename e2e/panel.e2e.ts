@@ -12,6 +12,7 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 
@@ -837,6 +838,28 @@ esac
   await rm(apm);
 });
 
+/** The file is read without Harnessia, on any screen and on paper. */
+async function expectReport(page: Page, file: string) {
+  const report = await page.context().newPage();
+  const asked: string[] = [];
+  report.on('request', (request) => asked.push(request.url()));
+  const address = pathToFileURL(file).href;
+  await report.goto(address);
+  const cell = report.getByRole('cell');
+  await expect(cell).toContainText('Changed by hand');
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await report.emulateMedia({ colorScheme });
+    expect((await new AxeBuilder({ page: report }).analyze()).violations).toEqual([]);
+  }
+  await report.setViewportSize({ width: 360, height: 800 });
+  await expectToFit(report);
+  await report.emulateMedia({ media: 'print' });
+  await expect(cell).toBeVisible();
+  await expect(report.getByRole('columnheader', { name: 'lint' })).toBeVisible();
+  expect(asked).toEqual([address]);
+  await report.close();
+}
+
 test('chooses the base of the team and starts from it', async ({ page }) => {
   const root = join(configDir, 'repo');
   await writeFile(
@@ -890,6 +913,15 @@ test('chooses the base of the team and starts from it', async ({ page }) => {
   expect(violations).toEqual([]);
   await page.keyboard.press('Escape');
   await expect(renew).toBeFocused();
+
+  await page.getByRole('button', { name: 'Export' }).click();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download HTML' }).click();
+  const report = join(configDir, 'report.html');
+  await (await downloading).saveAs(report);
+  await page.keyboard.press('Escape');
+  await expectReport(page, report);
 
   // It is remembered.
   await page.reload();

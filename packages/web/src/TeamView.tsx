@@ -76,7 +76,12 @@ export function TeamView({ report, checks, onRescan }: Props) {
         onRescan={onRescan}
       />
       {base && !base.problem && (
-        <TeamMap base={base} repositories={repositories} onRescan={onRescan} />
+        <TeamMap
+          base={base}
+          repositories={repositories}
+          scannedAt={report.scannedAt}
+          onRescan={onRescan}
+        />
       )}
     </>
   );

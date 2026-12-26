@@ -177,6 +177,8 @@ be the version that your team has. When you
 Below, each of your repositories is compared with each part of the base. It reads what APM
 wrote in `apm.lock.yaml`, without using the network or running APM.
 
+![The map of a sample team: one of three repositories follows the base, and the others have parts that are missing, out of date or changed by hand](docs/team.png)
+
 | State           | What it means                                                                                       |
 | --------------- | --------------------------------------------------------------------------------------------------- |
 | Up to date      | It is there as the base has it now, and its files are as APM left them.                             |
@@ -211,6 +213,48 @@ Nothing is written until you select **Install**.
   there.
 - Harnessia never commits. At the end you see what has changed, for you to review and commit.
 
+### Sharing the map
+
+**Export** downloads the map in a file, to show it to somebody without Harnessia. It has every
+repository of the map, also when you only see those that differ. First you see what is in it:
+the names of your repositories are, but not their folders, your user or any address.
+
+- **HTML** is a page that needs nothing else. It runs nothing and does not use the network. You
+  can print it.
+- **JSON** is for other tools:
+
+```json
+{
+  "version": 1,
+  "scannedAt": "2026-12-26T10:00:00.000Z",
+  "base": {
+    "name": "acme/harness",
+    "commit": { "id": "3f1c…", "date": "2026-12-20T09:30:00+01:00" }
+  },
+  "summary": { "repositories": 1, "following": 0, "excluded": 2 },
+  "repositories": [
+    {
+      "name": "acme/shop",
+      "followsBase": false,
+      "parts": [
+        { "kind": "skill", "name": "review" },
+        {
+          "kind": "skill",
+          "name": "release",
+          "outdated": { "installed": "a1b2…", "expected": "3f1c…" },
+          "modified": [".claude/skills/release/SKILL.md"]
+        },
+        { "kind": "server", "name": "docs", "isMissing": true }
+      ],
+      "extras": 1
+    }
+  ]
+}
+```
+
+A part with only its `kind` and `name` is up to date. `unknown` says why it is not known, `problem`
+why a repository cannot be compared, and `base.unpublished` why the team may not have that commit.
+
 ## Skills
 
 Open **Skills** to see how many of your skills come from your repositories, and which
@@ -218,7 +262,7 @@ scope each origin ends up in. Select an origin, a scope or the band between them
 only those skills, and select it again to go back. You can also choose an agent, or search
 by name or summary. Open **Location** on a skill to see where it is installed.
 
-![The skills view: bands from the origin of nine sample skills to their scope, and a card for each skill](docs/panel.png)
+![The skills view: bands from the origin of six sample skills to their scope, and a card for each skill](docs/panel.png)
 
 ### Read a skill
 

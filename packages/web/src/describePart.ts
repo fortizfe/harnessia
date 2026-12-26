@@ -4,7 +4,9 @@ const short = (version: string) =>
   /^[0-9a-f]{40,64}$/.test(version) ? version.slice(0, 7) : version;
 
 /** What there is to say of a part of the base in a project, each with its details. */
-export function describePart(state: PartState): { label: string; detail?: string }[] {
+export function describePart(
+  state: Omit<PartState, 'part'>,
+): { label: string; detail?: string }[] {
   const { isMissing, outdated, modified, unknown } = state;
   const all = [
     isMissing && { label: 'Missing' },

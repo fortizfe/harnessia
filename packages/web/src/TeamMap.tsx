@@ -1,30 +1,34 @@
 import type { Base, BaseProject, Repository } from '@harnessia/core';
 import { useState } from 'react';
 import { sessionKey } from './api';
-import { describePart } from './describePart';
-import { followsBase, isUpToDate } from './followsBase';
+import { describeSummary } from './describeSummary';
+import { ExportDialog } from './ExportDialog';
+import { MapTable } from './MapTable';
 import { RenewDialog } from './RenewDialog';
 import { request } from './request';
+import { toReport } from './toReport';
 
 interface Props {
   base: Base;
   repositories: Repository[];
+  scannedAt: string;
   onRescan: () => Promise<void>;
 }
 
 /** Each repository against each part of the base. */
-export function TeamMap({ base, repositories, onRescan }: Props) {
+export function TeamMap({ base, repositories, scannedAt, onRescan }: Props) {
   const [onlyDifferent, setOnlyDifferent] = useState(false);
   const [status, setStatus] = useState('');
   /** Id of the repository to bring up to date. */
   const [updating, setUpdating] = useState<string>();
-  const { projects, parts } = base;
+  const [isExporting, setIsExporting] = useState(false);
+  const { projects } = base;
+  const report = toReport(base, repositories, scannedAt);
   const byId = new Map(repositories.map((one) => [one.id, one]));
-  const compared = new Set(projects.flatMap((one) => one.parts.map(({ part }) => part)));
-  const columns = parts.filter(({ id }) => compared.has(id));
-  const different = projects.filter((one) => !followsBase(one));
-  const shown = onlyDifferent ? different : projects;
-  const following = projects.length - different.length;
+  const projectOf = new Map(report.repositories.map((row, i) => [row, projects[i]]));
+  const different = report.repositories.filter((one) => !one.followsBase);
+  const shown = onlyDifferent ? different : report.repositories;
+  const { following } = report.summary;
 
   const project = projects.find((one) => one.repository === updating);
 
@@ -50,8 +54,7 @@ export function TeamMap({ base, repositories, onRescan }: Props) {
   return (
     <section aria-labelledby="map">
       <h3 id="map" tabIndex={-1}>
-        {following} of {projects.length}{' '}
-        {projects.length === 1 ? 'repository follows' : 'repositories follow'} the base
+        {describeSummary(report.summary)}
       </h3>
       <p className="count">
         Compared with the commit of the base that you have, without using the network.
@@ -66,76 +69,40 @@ export function TeamMap({ base, repositories, onRescan }: Props) {
           Only what differs ({different.length})
         </button>
       )}
+      {projects.length > 0 && (
+        <button type="button" className="toggle" onClick={() => setIsExporting(true)}>
+          Export
+        </button>
+      )}
       {shown.length > 0 && (
         <div className="panel map">
-          <table className="team-map" aria-labelledby="map">
-            <thead>
-              <tr>
-                <th scope="col">Repository</th>
-                {columns.map(({ id, name }) => (
-                  <th key={id} scope="col">
-                    {name}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((one) => {
-                const { repository: id, problem, parts: states, extras } = one;
-                return (
-                  <tr key={id}>
-                    <th scope="row">
-                      <a href={`#${sessionKey()}/repo/${id}`}>{byId.get(id)?.name}</a>
-                      {extras > 0 && (
-                        <span className="note">{extras} more, not of the base</span>
-                      )}
-                      {canUpdate(one) && (
-                        <button
-                          type="button"
-                          className="toggle"
-                          onClick={() => setUpdating(id)}
-                        >
-                          Bring up to date{' '}
-                          <span className="visually-hidden">{byId.get(id)?.name}</span>
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="toggle"
-                        onClick={() => exclude(id, true)}
-                      >
-                        Leave out{' '}
-                        <span className="visually-hidden">{byId.get(id)?.name}</span>
-                      </button>
-                    </th>
-                    {problem && (
-                      <td colSpan={Math.max(columns.length, 1)}>
-                        Not comparable
-                        <span className="note">{problem}</span>
-                      </td>
-                    )}
-                    {states.map((state) => (
-                      <td
-                        key={state.part}
-                        className={isUpToDate(state) ? 'same' : 'differs'}
-                      >
-                        {/* On a narrow screen there are no columns. */}
-                        <span className="column" aria-hidden="true">
-                          {columns.find((one) => one.id === state.part)?.name}
-                        </span>
-                        {describePart(state).map(({ label, detail }) => (
-                          <span key={label} className="state">
-                            {label}
-                            {detail && <span className="note">{detail}</span>}
-                          </span>
-                        ))}
-                      </td>
-                    ))}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <MapTable rows={shown}>
+            {(row) => {
+              const one = projectOf.get(row);
+              if (!one) return row.name;
+              return (
+                <>
+                  <a href={`#${sessionKey()}/repo/${one.repository}`}>{row.name}</a>
+                  {canUpdate(one) && (
+                    <button
+                      type="button"
+                      className="toggle"
+                      onClick={() => setUpdating(one.repository)}
+                    >
+                      Bring up to date <span className="visually-hidden">{row.name}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="toggle"
+                    onClick={() => exclude(one.repository, true)}
+                  >
+                    Leave out <span className="visually-hidden">{row.name}</span>
+                  </button>
+                </>
+              );
+            }}
+          </MapTable>
         </div>
       )}
       {base.excluded.length > 0 && (
@@ -156,6 +123,13 @@ export function TeamMap({ base, repositories, onRescan }: Props) {
             ))}
           </ul>
         </details>
+      )}
+      {isExporting && (
+        <ExportDialog
+          report={report}
+          isFiltered={shown.length < projects.length}
+          onClose={() => setIsExporting(false)}
+        />
       )}
       {project && (
         <RenewDialog
