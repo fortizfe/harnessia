@@ -211,6 +211,48 @@ Nothing is written until you select **Install**.
   there.
 - Harnessia never commits. At the end you see what has changed, for you to review and commit.
 
+### Sharing the map
+
+**Export** downloads the map in a file, to show it to somebody without Harnessia. It has every
+repository of the map, also when you only see those that differ. First you see what is in it:
+the names of your repositories are, but not their folders, your user or any address.
+
+- **HTML** is a page that needs nothing else. It runs nothing and does not use the network. You
+  can print it.
+- **JSON** is for other tools:
+
+```json
+{
+  "version": 1,
+  "scannedAt": "2026-12-26T10:00:00.000Z",
+  "base": {
+    "name": "acme/harness",
+    "commit": { "id": "3f1c…", "date": "2026-12-20T09:30:00+01:00" }
+  },
+  "summary": { "repositories": 1, "following": 0, "excluded": 2 },
+  "repositories": [
+    {
+      "name": "acme/shop",
+      "followsBase": false,
+      "parts": [
+        { "kind": "skill", "name": "review" },
+        {
+          "kind": "skill",
+          "name": "release",
+          "outdated": { "installed": "a1b2…", "expected": "3f1c…" },
+          "modified": [".claude/skills/release/SKILL.md"]
+        },
+        { "kind": "server", "name": "docs", "isMissing": true }
+      ],
+      "extras": 1
+    }
+  ]
+}
+```
+
+A part with only its `kind` and `name` is up to date. `unknown` says why it is not known, `problem`
+why a repository cannot be compared, and `base.unpublished` why the team may not have that commit.
+
 ## Skills
 
 Open **Skills** to see how many of your skills come from your repositories, and which
