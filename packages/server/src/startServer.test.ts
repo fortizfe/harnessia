@@ -71,7 +71,7 @@ const starter = {
   run: vi.fn<(...args: unknown[]) => Promise<StepResult>>(),
 };
 
-const excludeProject = vi.fn(async () => {});
+const excludeProject = vi.fn(async (): Promise<string | undefined> => undefined);
 const chooseBase = vi.fn<(repository?: unknown) => Promise<string | undefined>>();
 
 async function start(scan: () => Promise<ScanResult> = async () => result) {

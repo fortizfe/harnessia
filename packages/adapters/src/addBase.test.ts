@@ -6,6 +6,7 @@ import { createSettings, type Repository, type ScanResult } from '@harnessia/cor
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { addBase } from './addBase';
 import { chooseBase } from './chooseBase';
+import { excludeProject } from './excludeProject';
 import { listBaseParts } from './listBaseParts';
 
 let base: string;
@@ -130,7 +131,7 @@ it('never shows the credentials of an address, even if it does not know its form
     }),
   );
 
-  const parts = await listBaseParts(root);
+  const parts = await listBaseParts(repository());
 
   expect(JSON.stringify(parts)).not.toContain('SECRET');
   expect(parts.map(({ name }) => name)).toContain('review@market');
@@ -176,6 +177,10 @@ it('is only saved if it can be used', async () => {
   await write('apm.yml', 'name: base');
   expect(await chooseBase(settings, repository())).toBeUndefined();
   expect(await saved()).toBe(root);
+  await excludeProject(settings, '/one', true);
+  await excludeProject(settings, '/two', true);
+  await excludeProject(settings, '/one', false);
+  expect((await settings.read()).saved).toEqual({ base: root, excluded: ['/two'] });
   await chooseBase(settings);
   expect(await saved()).toBeUndefined();
 
@@ -183,5 +188,6 @@ it('is only saved if it can be used', async () => {
   const damaged = '{"folders":["/code",7]}';
   await writeFile(settings.file, damaged);
   expect(await chooseBase(settings, repository())).toContain('not valid');
+  expect(await excludeProject(settings, root, true)).toContain('not valid');
   expect(await readFile(settings.file, 'utf8')).toBe(damaged);
 });

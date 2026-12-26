@@ -8,8 +8,8 @@ import type { Lock, Locked } from './readLock';
 export type History = Awaited<ReturnType<typeof compareFolder>>;
 
 export interface Facts {
-  /** Files of the project that are not as they were installed. */
-  modified: string[];
+  /** Files and plugins of the project that are not as they were installed. */
+  modified: Set<string>;
   /** The MCP servers that Claude Code finds in the project. */
   servers: Fields;
   /** How the folder of a part of the base was in the commit that is installed. */
@@ -33,9 +33,9 @@ export function comparePart(part: Part, lock: Lock, facts: Facts): PartState {
   if (part.kind === 'server') return compareServer(part, lock, facts);
   const locked = findLocked(part, lock);
   if (!locked) return { part: part.id, isMissing: true };
-  const modified = locked.files
-    .map(([path]) => path)
-    .filter((path) => facts.modified.includes(path));
+  const paths = locked.files.map(([path]) => path);
+  if (locked.plugin) paths.push(locked.plugin.path);
+  const modified = paths.filter((path) => facts.modified.has(path));
   return {
     part: part.id,
     ...compareVersion(part, locked, facts),
@@ -43,7 +43,8 @@ export function comparePart(part: Part, lock: Lock, facts: Facts): PartState {
   };
 }
 
-function compareVersion(part: Part, { commit, ref }: Locked, facts: Facts) {
+function compareVersion(part: Part, locked: Locked, facts: Facts) {
+  const { commit, ref, type, plugin } = locked;
   const expected = part.place?.commit;
   if (!commit) return { unknown: 'Its commit is not written down.' };
   if (part.isOwn) {
@@ -57,7 +58,10 @@ function compareVersion(part: Part, { commit, ref }: Locked, facts: Facts) {
   }
   if (!expected) return { unknown: 'The base does not fix its version.' };
   const installed = /^[0-9a-f]{40,64}$/.test(expected) ? commit : (ref ?? commit);
-  return installed === expected ? {} : { outdated: { installed, expected } };
+  if (installed !== expected) return { outdated: { installed, expected } };
+  return type?.endsWith('_plugin') && !plugin
+    ? { unknown: 'APM did not write down its files.' }
+    : {};
 }
 
 function compareServer({ id, name, declared }: Part, lock: Lock, facts: Facts) {

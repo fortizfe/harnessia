@@ -57,7 +57,7 @@ export async function startServer(options: {
   /** Remembers the base of the team, or none. Gives the reason when it refuses it. */
   chooseBase: (repository?: Repository) => Promise<string | undefined>;
   /** Remembers that a repository does not follow the base, or that it does again. */
-  excludeProject: (path: string, isExcluded: boolean) => Promise<void>;
+  excludeProject: (path: string, isExcluded: boolean) => Promise<string | undefined>;
   /** How to update the plugins that are in several versions, and turn one on or off. */
   updates: {
     plan: PlanUpdate;
@@ -314,8 +314,8 @@ export async function startServer(options: {
         const { repositories } = last ?? (await report());
         const repository = repositories.find((one) => one.id === project[1]);
         if (!repository) return [404, { error: 'Not found' }];
-        await options.excludeProject(repository.path, isExcluded);
-        return [200, {}];
+        const problem = await options.excludeProject(repository.path, isExcluded);
+        return problem ? [422, { error: problem }] : [200, {}];
       });
     }
 

@@ -248,3 +248,53 @@ it.each([
 
   expect(await compare()).toMatchObject({ problem, parts: [], extras: 0 });
 });
+
+it('sees the changes in a plugin, which APM writes down as a whole', async () => {
+  await write(base, 'apm.yml', 'dependencies: { apm: [you/market/plugins/notes#abc] }');
+  // The hash is as APM 1.0.1 makes it: checked with a real plugin.
+  const files = { LICENSE: 'free\n', 'commands/note.md': '# Note\n' };
+  const root = '.agents/plugins/notes';
+  for (const [path, content] of Object.entries(files))
+    await write(app, `${root}/${path}`, content);
+  const lock = (hash: string) =>
+    write(
+      app,
+      'apm.lock.yaml',
+      `dependencies:
+  - repo_url: you/market
+    virtual_path: plugins/notes
+    resolved_commit: ${'a'.repeat(40)}
+    resolved_ref: abc
+    package_type: marketplace_plugin
+    ${hash}
+`,
+    );
+  await lock(
+    `native_plugin: { root: ${root}, fingerprint: 'sha256:8ac673a9f39d6e10697419defbc7031e0b6c436abb28b4f93a9fd009db303c5d' }`,
+  );
+  const notes = async () => (await compare()).differences.notes;
+
+  expect(await notes()).toBeUndefined();
+  await write(app, `${root}/commands/more.md`, 'mine');
+  expect(await notes()).toEqual({ modified: [root] });
+  await rm(join(app, root), { recursive: true });
+  expect(await notes()).toEqual({ modified: [root] });
+
+  await lock('');
+  expect(await notes()).toEqual({ unknown: expect.stringContaining('its files') });
+});
+
+it('also compares the servers that have to be added by hand', async () => {
+  await install('whole', ['one', 'two', 'lint']);
+  await write(
+    base,
+    'apm.yml',
+    `dependencies:
+  mcp:
+    - { name: secret, registry: false, transport: stdio, command: x, args: ['--token=a'] }
+    - { name: docs, version: 1.0.0 }
+`,
+  );
+
+  expect((await compare()).differences).toEqual({ secret: { isMissing: true } });
+});

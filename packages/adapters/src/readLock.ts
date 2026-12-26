@@ -17,6 +17,8 @@ export interface Locked {
   isIndirect: boolean;
   /** Hashes of its files, by path. */
   files: [path: string, hash: string][];
+  /** A plugin has only one hash for its folder. */
+  plugin?: { path: string; hash: string };
 }
 
 export interface Lock {
@@ -48,6 +50,8 @@ export async function readLock(root: string): Promise<Lock | { problem: string }
         const repository = asText(one.repo_url);
         if (!repository) return [];
         const url = `https://${asText(one.host) ?? 'github.com'}/${repository}`;
+        const native = asFields(one.native_plugin);
+        const [path, hash] = [asText(native.root), asText(native.fingerprint)];
         const hashes = Object.entries(asFields(one.deployed_file_hashes));
         return {
           key: packageKey(url, asText(one.virtual_path)),
@@ -56,6 +60,7 @@ export async function readLock(root: string): Promise<Lock | { problem: string }
           ref: asText(one.resolved_ref),
           isIndirect: one.resolved_by !== undefined,
           files: hashes.map(([path, hash]): [string, string] => [path, String(hash)]),
+          ...(path && hash && { plugin: { path, hash } }),
         };
       }),
     servers: new Map(

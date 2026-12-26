@@ -2,6 +2,8 @@ import { join } from 'node:path';
 import { type BaseProject, compareFolder, type Repository } from '@harnessia/core';
 import { comparePart, findLocked, type History } from './comparePart';
 import { findModified } from './findModified';
+import { hashPlugin } from './hashPlugin';
+import { isInside } from './isInside';
 import type { Part } from './Part';
 import { packageKey } from './packageKey';
 import { readConfig } from './readConfig';
@@ -10,10 +12,8 @@ import { readLock } from './readLock';
 
 /** Compares repositories with what a base offers, without the network nor APM. */
 export function createComparison(base: Repository, all: Part[]) {
-  // What is said about the others is with the base itself.
-  const parts = all.filter(({ place, kind, reason }) =>
-    kind === 'server' ? !reason : place,
-  );
+  // The rest is in a form that is not known, as the base itself says.
+  const parts = all.filter(({ place, kind }) => kind === 'server' || place);
   const histories = new Map<string, Promise<History>>();
   const keyOf = (part: Part, commit: string) => `${commit} ${part.id}`;
 
@@ -23,10 +23,18 @@ export function createComparison(base: Repository, all: Part[]) {
       return { repository: id, problem: lock.problem, parts: [], extras: 0 };
 
     const files: [string, string][] = [];
+    const modified = new Set<string>();
     const known = new Map<string, History>();
     for (const part of parts) {
       const locked = findLocked(part, lock);
       files.push(...(locked?.files ?? []));
+      if (locked?.plugin) {
+        const folder = join(path, locked.plugin.path);
+        const isSame =
+          (await isInside(folder, path)) &&
+          (await hashPlugin(folder)) === locked.plugin.hash;
+        if (!isSame) modified.add(locked.plugin.path);
+      }
       const commit = locked?.commit;
       if (!part.isOwn || !part.place || !commit) continue;
       const key = keyOf(part, commit);
@@ -37,9 +45,10 @@ export function createComparison(base: Repository, all: Part[]) {
       known.set(key, await history);
     }
 
+    for (const file of await findModified(path, files)) modified.add(file);
     const { fields } = await readConfig(join(path, '.mcp.json'));
     const facts = {
-      modified: await findModified(path, files),
+      modified,
       servers: asFields(fields.mcpServers),
       historyOf: (part: Part, commit: string) => known.get(keyOf(part, commit)),
     };
