@@ -257,6 +257,27 @@ a {
   color: var(--accent);
 }
 
+nav {
+  display: flex;
+  gap: 0.25rem;
+}
+
+nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border-radius: 0.75rem;
+  text-decoration: none;
+}
+
+/* Not by colour alone. */
+nav a[aria-current] {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--muted);
+  font-weight: 600;
+}
+
 .card h2 a,
 .back {
   display: inline-flex;

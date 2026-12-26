@@ -11,6 +11,7 @@ export function SkillPaths({ skill }: { skill: Skill }) {
   return (
     <dl className="paths">
       <dt>Installed at</dt>
+      {installed.size === 0 && <dd>Not installed</dd>}
       {[...installed].map(([key, installation]) => (
         <dd key={key}>
           {installation.path} <span className="badge">{describeScope(installation)}</span>

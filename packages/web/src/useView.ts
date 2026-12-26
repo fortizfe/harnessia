@@ -3,23 +3,23 @@ import { useEffect, useState } from 'react';
 const read = () => window.location.hash.slice(1).split('/')[1] ?? '';
 
 /**
- * The skill whose detail the address asks for, or an empty string for the list.
- * `onLeaveList` runs while the list is still on screen.
+ * What the address asks for: an empty string for the skills, `repositories`, or the id of
+ * a skill. `onLeave` runs while the view being left is still on screen.
  */
-export function useSkillId(onLeaveList: () => void) {
+export function useView(onLeave: (from: string) => void) {
   // Not read while rendering: the address changes a moment before its event.
-  const [id, setId] = useState(read);
+  const [view, setView] = useState(read);
 
   useEffect(() => {
     let previous = read();
     const onChange = () => {
-      if (!previous) onLeaveList();
+      onLeave(previous);
       previous = read();
-      setId(previous);
+      setView(previous);
     };
     window.addEventListener('hashchange', onChange);
     return () => window.removeEventListener('hashchange', onChange);
   }, []);
 
-  return id;
+  return view;
 }
