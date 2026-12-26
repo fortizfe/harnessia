@@ -3,6 +3,7 @@ import { type RefObject, useLayoutEffect, useRef } from 'react';
 import { ActivityChart } from './ActivityChart';
 import { sessionKey } from './api';
 import { CheckStatus } from './CheckStatus';
+import { describeSkills } from './describeSkills';
 import { RepositoryFacts } from './RepositoryFacts';
 import { Timeline } from './Timeline';
 import type { Check } from './useChecks';
@@ -77,7 +78,11 @@ export function RepositoryDetail(props: Props) {
               )}
             </>
           )}
-          <h4>{describeCount(skills.length)}</h4>
+          <h4>
+            {skills.length === 0
+              ? 'No skills in this repository'
+              : describeSkills(skills.length)}
+          </h4>
           {dated.length > 0 && <Timeline items={dated} now={scannedAt} />}
           {skills.length > 0 && (
             <ul className="skills">
@@ -103,10 +108,3 @@ export function RepositoryDetail(props: Props) {
     </article>
   );
 }
-
-const describeCount = (count: number) =>
-  count === 0
-    ? 'No skills in this repository'
-    : count === 1
-      ? '1 skill'
-      : `${count} skills`;

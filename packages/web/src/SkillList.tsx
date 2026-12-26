@@ -1,43 +1,54 @@
-import type { Origin, ScanReport, Scope } from '@harnessia/core';
+import type { ScanReport } from '@harnessia/core';
 import { useRef, useState } from 'react';
-import { FilterSelect } from './FilterSelect';
+import { sessionKey } from './api';
+import { describeSkills } from './describeSkills';
+import { hasScope, sourceOf } from './layoutFlow';
+import { moveItems } from './moveItems';
 import { SkillCard } from './SkillCard';
-
-const SCOPES: Record<Scope, string> = {
-  personal: 'Personal',
-  project: 'Project',
-  plugin: 'Plugin',
-  synced: 'Synced',
-};
-const ORIGINS: Record<Origin['kind'], string> = {
-  repository: 'Repository',
-  declared: 'Declared',
-  unknown: 'Unknown',
-};
+import { type FlowFilter, SkillFlow } from './SkillFlow';
 
 export function SkillList({ report }: { report: ScanReport }) {
   const [query, setQuery] = useState('');
-  const [scope, setScope] = useState('');
-  const [origin, setOrigin] = useState('');
+  const [filter, setFilter] = useState<FlowFilter>({});
+  const list = useRef<HTMLUListElement>(null);
   const search = useRef<HTMLInputElement>(null);
 
+  const { source, scope } = filter;
   const wanted = query.trim().toLowerCase();
   const skills = report.skills.filter(
     (skill) =>
       `${skill.name}\n${skill.summary}`.toLowerCase().includes(wanted) &&
-      (!scope || skill.installations.some((i) => i.scope === scope)) &&
-      (!origin || skill.origin.kind === origin),
+      (!scope || hasScope(skill, scope)) &&
+      (!source || sourceOf(skill.origin) === source),
   );
 
   const clear = () => {
     setQuery('');
-    setScope('');
-    setOrigin('');
+    setFilter({});
     search.current?.focus();
   };
 
+  const total = report.skills.length;
+  const tracked = report.skills.filter(({ origin }) => origin.kind === 'repository');
+  // Without git, no origin is known.
+  const gitMissing = report.warnings.some(({ kind }) => kind === 'git-missing');
+  const known = gitMissing ? describeSkills(total) : describeAll(tracked.length, total);
+  const title = total === 0 ? 'No skills found' : known;
+  const chosen = tracked.find(({ origin }) => sourceOf(origin) === source)?.origin;
+  const repository = report.repositories.find(
+    ({ path }) => chosen?.kind === 'repository' && path === chosen.path,
+  );
+
   return (
     <>
+      <h2>{title}</h2>
+      {total > 0 && (
+        <SkillFlow
+          skills={report.skills}
+          filter={filter}
+          onFilter={(next) => moveItems(list.current, () => setFilter(next))}
+        />
+      )}
       <label className="visually-hidden" htmlFor="search">
         Search skills
       </label>
@@ -50,29 +61,23 @@ export function SkillList({ report }: { report: ScanReport }) {
         onChange={(event) => setQuery(event.target.value)}
       />
       <div className="filters">
-        <FilterSelect label="Scope" options={SCOPES} value={scope} onChange={setScope} />
-        <FilterSelect
-          label="Origin"
-          options={ORIGINS}
-          value={origin}
-          onChange={setOrigin}
-        />
-        {(query || scope || origin) && (
+        <p className="count" role="status" aria-label="Results">
+          {describeSkills(skills.length)}
+        </p>
+        {repository && (
+          <a href={`#${sessionKey()}/repo/${repository.id}`}>Open repository</a>
+        )}
+        {(query || scope || source) && (
           <button type="button" onClick={clear}>
             Clear filters
           </button>
         )}
       </div>
-      <p className="count" role="status" aria-label="Results">
-        {skills.length === 1 ? '1 skill' : `${skills.length} skills`}
-      </p>
-      {report.skills.length === 0 && (
-        <p>No skills found. You can add your project folders in “Search folders”.</p>
-      )}
-      {report.skills.length > 0 && skills.length === 0 && (
+      {total === 0 && <p>You can add your project folders in “Search folders”.</p>}
+      {total > 0 && skills.length === 0 && (
         <p>Nothing matches your search and filters.</p>
       )}
-      <ul className="grid" aria-label="Skills">
+      <ul ref={list} className="grid" aria-label="Skills">
         {skills.map((skill) => (
           <SkillCard key={skill.realPath} skill={skill} />
         ))}
@@ -80,3 +85,6 @@ export function SkillList({ report }: { report: ScanReport }) {
     </>
   );
 }
+
+const describeAll = (tracked: number, total: number) =>
+  `${tracked} of ${describeSkills(total)} ${tracked === 1 ? 'comes' : 'come'} from your repositories`;
