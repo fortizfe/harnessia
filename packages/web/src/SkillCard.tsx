@@ -6,7 +6,8 @@ import { SkillSource } from './SkillSource';
 
 export function SkillCard({ skill }: { skill: Skill }) {
   const scopes = [...new Set(skill.installations.map(describeScope))];
-  const count = skill.installations.length;
+  // Several agents may read the same folder.
+  const count = new Set(skill.installations.map(({ path }) => path)).size;
 
   return (
     <li className="card">

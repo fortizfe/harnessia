@@ -27,6 +27,7 @@ const run = (...repositories: string[]) =>
   scan([
     {
       id: 'test',
+      name: 'Agent',
       locate: async () => ({
         roots: [{ path: skills, scope: 'personal' }],
         warnings: [],

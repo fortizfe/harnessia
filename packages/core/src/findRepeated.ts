@@ -21,7 +21,20 @@ export function findRepeated(skills: Skill[]): Warning[] {
         ),
       );
     }
-    if (isExplained) continue;
+    // Copies for several agents are not a problem, nor those that say the same.
+    const byAgent = Map.groupBy(
+      same.flatMap((skill) =>
+        [...new Set(skill.installations.map(({ agent }) => agent))].map((agent) => ({
+          agent,
+          content: skill.content ?? skill.realPath,
+        })),
+      ),
+      ({ agent }) => agent,
+    );
+    const isClash = [...byAgent.values()].some(
+      (its) => new Set(its.map(({ content }) => content)).size > 1,
+    );
+    if (isExplained || !isClash) continue;
     const paths = same.map((skill) => skill.realPath);
     names.push({
       kind: 'duplicate-name',

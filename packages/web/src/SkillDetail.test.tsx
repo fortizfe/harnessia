@@ -7,6 +7,7 @@ import { App } from './App';
 
 const report: ScanReport = {
   scannedAt: '2026-01-01T10:00:00.000Z',
+  agents: [],
   folders: [],
   repositories: [],
   availableSkills: [],

@@ -20,6 +20,7 @@ import { type PanelServer, startServer } from './startServer';
 const result: ScanResult = {
   skills: [],
   warnings: [],
+  agents: [],
   folders: [],
   repositories: [],
   availableSkills: [],

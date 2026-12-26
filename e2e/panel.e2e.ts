@@ -127,6 +127,8 @@ function stop(child: ChildProcess) {
 test.beforeAll(async () => {
   home = await realpath(await mkdtemp(join(tmpdir(), 'harnessia-e2e-')));
   configDir = join(home, '.claude');
+  // Two more agents that are set up and have no skills.
+  for (const agent of ['.codex', '.gemini']) await mkdir(join(home, agent));
   await mkdir(join(home, 'work', 'app', '.claude', 'skills', 'deploy'), {
     recursive: true,
   });
@@ -425,12 +427,18 @@ test('the detail only scrolls tables and code sideways at 360px', async ({ page 
 const row = (page: Page, name: string) =>
   page.getByRole('list', { name: 'Repositories' }).getByRole('link', { name });
 
-/** Opens the skills that Claude Code loads in the repository on screen. */
+/** Opens the skills that each agent loads in the repository on screen. */
 async function openLoaded(page: Page) {
-  const loaded = page.getByRole('region', { name: 'What Claude Code loads here' });
+  const loaded = page.getByRole('region', { name: 'What each agent loads here' });
   await expect(loaded).toContainText('3 skills.');
   await loaded.getByText('Personal (3)').click();
   await expect(loaded.getByRole('link', { name: 'release-notes' })).toBeVisible();
+  await expect(loaded.getByRole('columnheader')).toHaveText([
+    'Skill',
+    'Claude Code',
+    'Codex',
+    'Gemini CLI',
+  ]);
 }
 
 test('opens on the repositories and checks one only when asked', async ({ page }) => {
@@ -596,6 +604,13 @@ test('at 360px a repository covers the list and gives the focus back', async ({
   await expect(link).toBeHidden();
   await openLoaded(page);
   await expectToFit(page);
+  // The names stay when the agents scroll.
+  const table = page.locator('.loaded');
+  const name = table.getByRole('link', { name: 'release-notes' });
+  const before = await name.boundingBox();
+  await table.evaluate((element) => element.scrollTo(1000, 0));
+  expect(await table.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  expect((await name.boundingBox())?.x).toBe(before?.x);
   await page.getByRole('heading', { name: 'you/skills' }).focus();
   // Nothing of what is covered can be reached.
   await page.keyboard.press('Shift+Tab');

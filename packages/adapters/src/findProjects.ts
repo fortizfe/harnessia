@@ -3,6 +3,7 @@ import { access, readdir, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { Warning } from '@harnessia/core';
+import { claudeFolder } from './claudeFolder';
 
 const SKIPPED = new Set([
   ...['node_modules', '.git', 'build', 'dist', 'target', '.next', '.dart_tool'],
@@ -11,24 +12,43 @@ const SKIPPED = new Set([
 /** Read this many folders at a time: a whole home has tens of thousands. */
 const BATCH = 256;
 
-/**
- * Folders with their own `.claude/skills` and git repositories, at any depth and without
- * following links.
- * shortcut: it only looks for `.claude`; share the walk when a second agent needs one.
- */
-export async function findProjects(
-  folders: string[],
-  config: string,
-): Promise<{ found: string[]; repositories: string[]; warnings: Warning[] }> {
-  const found: string[] = [];
+/** Where an agent keeps the skills of a project. */
+const AGENT_FOLDERS = ['.agents', '.claude', '.codex', '.cursor', '.gemini', '.github'];
+
+export interface Projects {
+  /** Projects that have skills in a folder such as `.claude`. */
+  found: { project: string; folder: string }[];
+  repositories: string[];
+  warnings: Warning[];
+}
+
+const walks = new WeakMap<string[], Promise<Projects>>();
+
+/** The same list of folders, as each scan has, is only gone through once. */
+export function findProjects(folders: string[]): Promise<Projects> {
+  const walk = walks.get(folders) ?? walkFolders(folders);
+  walks.set(folders, walk);
+  return walk;
+}
+
+/** At any depth and without following links. */
+async function walkFolders(folders: string[]): Promise<Projects> {
+  const found: Projects['found'] = [];
   const repositories: string[] = [];
   const unreadable: string[] = [];
   // Real paths, like those of the search folders.
-  const own = await realpath(config).catch(() => config);
   const home = await realpath(homedir()).catch(homedir);
+  // The agents' own folders hold copies and plugins, not projects.
+  const owned = [
+    claudeFolder(),
+    ...['.agents', '.codex', '.copilot', '.cursor', '.gemini'].map((n) => join(home, n)),
+  ];
   // Data of other applications, which may even be on a remote disk: only if asked for.
   const skipped = new Set([join(home, 'Library'), join(home, 'AppData')]);
-  const seen = new Set([own]);
+  const seen = new Set(
+    await Promise.all(owned.map((path) => realpath(path).catch(() => path))),
+  );
+  const own = new Set(seen);
 
   let level = folders;
   while (level.length > 0) {
@@ -52,13 +72,13 @@ export async function findProjects(
             const child = join(path, entry.name);
             if (skipped.has(child)) continue;
             next.push(child);
-            if (entry.name !== '.claude' || child === own) continue;
+            if (!AGENT_FOLDERS.includes(entry.name) || own.has(child)) continue;
             const skills = join(child, 'skills');
             const hasSkills = await access(skills).then(
               () => true,
               () => false,
             );
-            if (hasSkills) found.push(path);
+            if (hasSkills) found.push({ project: path, folder: entry.name });
           }
         }),
       );
@@ -71,8 +91,12 @@ export async function findProjects(
   // The first ones are enough to recognise the place: there may be thousands.
   const paths = unreadable.sort().slice(0, 3);
   return {
-    found: found.sort(),
+    found: found.sort(
+      (a, b) => compare(a.project, b.project) || compare(a.folder, b.folder),
+    ),
     repositories: repositories.sort(),
     warnings: count > 0 ? [{ kind: 'unreadable', paths, message }] : [],
   };
 }
+
+const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);

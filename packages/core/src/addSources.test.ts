@@ -37,7 +37,7 @@ const link = (target: string, name: string) =>
   symlink(target, join(skills, name), 'junction');
 const scanSkills = () => scanRoots({ path: skills, scope: 'personal' });
 const scanRoots = (...roots: SkillRoot[]) =>
-  scan([{ id: 'test', locate: async () => ({ roots, warnings: [] }) }]);
+  scan([{ id: 'test', name: 'Agent', locate: async () => ({ roots, warnings: [] }) }]);
 
 async function linkFromRepository(name: string, content?: string) {
   const folder = await writeSkill(join(repo, name), content);

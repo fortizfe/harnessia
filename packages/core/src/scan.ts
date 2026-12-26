@@ -5,7 +5,10 @@ import { addLoaded } from './addLoaded';
 import { addSources } from './addSources';
 import { createSkill } from './createSkill';
 import { findRepeated } from './findRepeated';
+import { hashFolder } from './hashFolder';
+import { mergeRoots } from './mergeRoots';
 import type {
+  Agent,
   AgentAdapter,
   Installation,
   ScanResult,
@@ -45,8 +48,7 @@ export async function scan(
     }
   }
 
-  async function add(installation: Installation) {
-    const { path } = installation;
+  async function add(path: string, installations: Installation[]) {
     let realPath: string;
     try {
       realPath = await realpath(path);
@@ -58,7 +60,7 @@ export async function scan(
 
     const known = skills.get(realPath);
     if (known) {
-      known.installations.push(installation);
+      known.installations.push(...installations);
       return;
     }
 
@@ -78,41 +80,58 @@ export async function scan(
 
     if (created.invalidYaml)
       warn('invalid-yaml', [path], 'The SKILL.md frontmatter is not valid');
-    created.skill.installations.push(installation);
+    created.skill.installations.push(...installations);
     skills.set(realPath, created.skill);
   }
 
   const folders = search.folders.filter((f) => !f.problem).map((f) => f.path);
   const found: string[] = [];
+  const agents: Agent[] = [];
+  const roots: Parameters<typeof mergeRoots>[0] = [];
   for (const adapter of adapters) {
     const located = await adapter.locate(folders);
     found.push(...(located.repositories ?? []));
     warnings.push(...located.warnings);
-    for (const { path, skip = [], isSkill, ...details } of located.roots) {
-      const found = { ...details, agent: adapter.id };
-      if (isSkill) {
-        await add({ path, ...found });
-        continue;
-      }
-      // Sorted so that the same disk always gives the same output.
-      const entries = (await listEntries(path)).sort((a, b) => compare(a.name, b.name));
-      for (const entry of entries) {
-        if (entry.name.startsWith('.') || skip.includes(entry.name)) continue;
-        if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
-        await add({ path: join(path, entry.name), ...found });
-      }
+    const { id, name } = adapter;
+    agents.push({ id, name, isConfigured: located.isConfigured ?? false });
+    roots.push(...located.roots.map((root) => ({ agent: adapter.id, root })));
+  }
+
+  for (const { path, isSkill, skip, uses } of mergeRoots(roots)) {
+    const install = (at: string) =>
+      add(
+        at,
+        uses.map((use) => ({ path: at, ...use })),
+      );
+    if (isSkill) {
+      await install(path);
+      continue;
+    }
+    // Sorted so that the same disk always gives the same output.
+    const entries = (await listEntries(path)).sort((a, b) => compare(a.name, b.name));
+    for (const entry of entries) {
+      if (entry.name.startsWith('.') || skip.has(entry.name)) continue;
+      if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
+      await install(join(path, entry.name));
     }
   }
 
   const sorted = [...skills.values()].sort(
     (a, b) => compare(a.name, b.name) || compare(a.realPath, b.realPath),
   );
+  for (const same of Map.groupBy(sorted, ({ name }) => name).values()) {
+    if (same.length < 2) continue;
+    // One that cannot be read counts as different.
+    for (const skill of same)
+      skill.content = await hashFolder(skill.realPath).catch(() => undefined);
+  }
   warnings.push(...findRepeated(sorted));
 
   const sources = await addSources(sorted, found);
   warnings.push(...sources.warnings);
   warnings.push(...(await addLoaded(sources.repositories, sorted, adapters)));
   return {
+    agents,
     skills: sorted,
     warnings,
     folders: search.folders,
