@@ -5,6 +5,9 @@ export interface ParsedSkill {
   summary: string;
   invalidYaml: boolean;
   version?: string;
+  /** The frontmatter as written. */
+  metadata?: string;
+  body: string;
 }
 
 const FRONTMATTER = /^---[ \t]*\n(?:([\s\S]*?)\n)?---[ \t]*(?:\n|$)/;
@@ -22,6 +25,8 @@ export function parseSkill(text: string, folderName: string): ParsedSkill {
     summary: asText(data?.description) || firstParagraph(body),
     invalidYaml: unclosed || frontmatter === null,
     version: frontmatter?.version,
+    metadata: match ? (match[1] ?? '') : undefined,
+    body,
   };
 }
 

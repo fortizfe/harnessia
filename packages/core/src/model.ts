@@ -19,6 +19,8 @@ export interface ScanReport extends ScanResult {
 }
 
 export interface Skill {
+  /** Names the skill in the API, so that no request carries a path. */
+  id: string;
   name: string;
   summary: string;
   realPath: string;
@@ -26,6 +28,14 @@ export interface Skill {
   origin: Origin;
   /** Missing only when the folder cannot be read. */
   version?: Version;
+}
+
+/** The content of a SKILL.md, as the API serves it. Untrusted. */
+export interface SkillDocument {
+  /** The frontmatter as written. */
+  metadata?: string;
+  body: string;
+  invalidYaml: boolean;
 }
 
 export type Origin =
