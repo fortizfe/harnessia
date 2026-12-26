@@ -81,6 +81,17 @@ export interface HookSet {
 }
 
 /** A skill that an agent loads in a repository, once for each installation. */
+/** The entry of a skill in the settings that are only of the user and of a repository. */
+export interface Override {
+  file: string;
+  /** Missing when the file does not name the skill. */
+  value?: SkillState;
+  /** Stands for the content of the file, to know if it changes. */
+  seen: string;
+  /** Line for `.gitignore`, when git would take the file. */
+  toIgnore?: string;
+}
+
 export interface LoadedSkill extends LoadedState {
   /** Id of the skill. */
   skill: string;

@@ -1264,3 +1264,22 @@ dialog::backdrop {
     animation: none;
   }
 }
+
+.loaded td .toggle {
+  display: block;
+  margin-top: 0.25rem;
+}
+
+dialog :is(p, dd) {
+  overflow-wrap: anywhere;
+}
+
+dialog dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.25rem 1rem;
+}
+
+dialog dd {
+  margin: 0;
+}

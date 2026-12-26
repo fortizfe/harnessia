@@ -3,7 +3,13 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { type IncomingMessage, type OutgoingHttpHeaders, request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ScanResult, StepResult, UpdateStep } from '@harnessia/core';
+import type {
+  LoadedSkill,
+  Override,
+  ScanResult,
+  StepResult,
+  UpdateStep,
+} from '@harnessia/core';
 import {
   afterAll,
   afterEach,
@@ -25,6 +31,7 @@ const result: ScanResult = {
   repositories: [],
   availableSkills: [],
 };
+const override: Override = { file: '/app/.claude/settings.local.json', seen: 'abc' };
 let assetsDir: string;
 let server: PanelServer;
 
@@ -44,12 +51,19 @@ const updates = {
   run: vi.fn<(step: UpdateStep) => Promise<StepResult>>(),
 };
 
+const overrides = {
+  read: vi.fn<(...args: unknown[]) => Promise<Override | { problem: string }>>(),
+  write: vi.fn<(...args: unknown[]) => Promise<Override | { problem: string }>>(),
+};
+
 async function start(scan: () => Promise<ScanResult> = async () => result) {
   folders.add.mockReset().mockResolvedValue(undefined);
   folders.remove.mockReset().mockResolvedValue(undefined);
   updates.plan.mockReset();
   updates.run.mockReset().mockResolvedValue({ ok: true, message: 'Done' });
-  server = await startServer({ scan, folders, updates, assetsDir });
+  overrides.read.mockReset().mockResolvedValue(override);
+  overrides.write.mockReset().mockResolvedValue(override);
+  server = await startServer({ scan, folders, updates, overrides, assetsDir });
   return server;
 }
 
@@ -570,5 +584,108 @@ describe('update of a plugin', () => {
     // Cut short, so that it is not taken for a complete answer.
     await expect(cut.text()).rejects.toThrow();
     expect((await update(id)).status).toBe(200);
+  });
+});
+
+describe('/api/repositories/<id>/skills/<id>/override', () => {
+  const url = (skill = 'mine') => `/api/repositories/app/skills/${skill}/override`;
+  const json = { 'content-type': 'application/json' };
+  const put = (body: string, skill?: string, headers: OutgoingHttpHeaders = json) =>
+    get(url(skill), { 'content-length': body.length, ...headers }, 'PUT', body);
+  const change = JSON.stringify({ value: 'off', seen: 'abc', path: '/etc', name: 'x' });
+
+  const loaded = (skill: string, more: Partial<LoadedSkill> = {}): LoadedSkill => ({
+    skill,
+    agent: 'claude-code',
+    scope: 'personal',
+    state: 'on',
+    ...more,
+  });
+  const scanned = {
+    ...result,
+    skills: ['mine', 'plugged', 'synced', 'codex', 'elsewhere'].map((id) => ({
+      id,
+      name: `the ${id}`,
+    })),
+    repositories: [
+      {
+        id: 'app',
+        path: '/app',
+        loaded: [
+          loaded('mine'),
+          loaded('plugged', { scope: 'plugin', plugin: 'p@m' }),
+          loaded('synced', { scope: 'synced' }),
+          loaded('codex', { agent: 'codex', state: undefined }),
+        ],
+      },
+    ],
+  } as unknown as ScanResult;
+  const scan = vi.fn(async () => scanned);
+
+  it('reads and writes with the path and the name of the scan', async () => {
+    await start(scan);
+
+    expect(JSON.parse((await get(url())).body)).toEqual(override);
+    expect(overrides.read).toHaveBeenCalledWith('/app', 'the mine');
+    expect(overrides.write).not.toHaveBeenCalled();
+
+    expect((await put(change)).status).toBe(200);
+    expect(overrides.write).toHaveBeenCalledWith('/app', 'the mine', 'off', 'abc');
+  });
+
+  it('scans again after a change', async () => {
+    await start(scan);
+    scan.mockClear();
+    await get(url());
+    await get(url());
+    expect(scan).toHaveBeenCalledTimes(1);
+
+    await put(change);
+    await get(url());
+
+    expect(scan).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['plugged', 'synced', 'codex', 'elsewhere', 'nope'])(
+    'refuses a skill these settings do not rule: %s',
+    async (skill) => {
+      await start(scan);
+
+      expect((await put(change, skill)).status).toBe(404);
+      expect(overrides.write).not.toHaveBeenCalled();
+    },
+  );
+
+  it('writes nothing without the key, a JSON body or the right method', async () => {
+    await start(scan);
+
+    const key = { ...json, 'x-harnessia-token': 'no' };
+    expect((await put(change, 'mine', key)).status).toBe(401);
+    expect((await put('nope')).status).toBe(400);
+    expect((await put(change, 'mine', { 'content-type': 'text/plain' })).status).toBe(
+      400,
+    );
+    expect((await get(url(), {}, 'POST')).status).toBe(405);
+    expect(overrides.write).not.toHaveBeenCalled();
+  });
+
+  it('gives the reason when it is refused, and one change at a time', async () => {
+    await start(scan);
+    overrides.write.mockResolvedValue({ problem: 'The file has changed' });
+    const refused = await put(change);
+    expect(refused.status).toBe(422);
+    expect(JSON.parse(refused.body)).toEqual({ error: 'The file has changed' });
+
+    let finish = (_: Override) => {};
+    overrides.write.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const first = put(change);
+    await vi.waitFor(() => expect(overrides.write).toHaveBeenCalledTimes(2));
+    expect((await put(change)).status).toBe(409);
+    finish(override);
+    expect((await first).status).toBe(200);
   });
 });

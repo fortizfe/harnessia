@@ -512,6 +512,48 @@ test('shows instructions, servers and hooks, but not their secrets', async ({ pa
   expect(sent).not.toMatch(/mcp-secret|hook-secret/);
 });
 
+test('turns a skill off in one repository, and undoes it', async ({ page }) => {
+  const file = join(configDir, 'repo', '.claude', 'settings.local.json');
+  await page.goto(url);
+  await row(page, 'you/skills').click();
+  await page.getByText(/^Personal \(/).click();
+  const button = page.getByRole('button', { name: /^Turn (on|off) release-notes$/ });
+
+  await button.click();
+  const dialog = page.getByRole('dialog', { name: 'Turn off release-notes' });
+  await expect(dialog).toContainText('Not in the file');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(button).toBeFocused();
+  await expect(readFile(file)).rejects.toThrow('ENOENT');
+
+  await button.click();
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.waitForFunction(() => document.getAnimations().length === 0);
+    const { violations } = await new AxeBuilder({ page }).include('dialog').analyze();
+    expect(violations).toEqual([]);
+  }
+  await page.setViewportSize({ width: 360, height: 800 });
+  await expectToFit(page);
+  await dialog.getByRole('button', { name: 'Turn off' }).click();
+  await expect(dialog.getByRole('status')).toHaveText(
+    'release-notes is off in this repository',
+  );
+  expect(JSON.parse(await readFile(file, 'utf8'))).toEqual({
+    skillOverrides: { 'release-notes': 'off' },
+  });
+  await expect(button).toHaveText('Turn on release-notes');
+
+  await dialog.getByRole('button', { name: 'Undo' }).click();
+  await expect(dialog.getByRole('status')).toContainText('Undone');
+  expect(JSON.parse(await readFile(file, 'utf8'))).toEqual({});
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(button).toBeFocused();
+  await expect(button).toHaveText('Turn off release-notes');
+  await rm(file);
+});
+
 test('shows what skills cost and how much they are used', async ({ page }) => {
   const bodies: Promise<string>[] = [];
   page.on('response', (response) => bodies.push(response.text().catch(() => '')));

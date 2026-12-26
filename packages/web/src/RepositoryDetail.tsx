@@ -26,6 +26,7 @@ interface Props {
   onCheck: (repository: Repository) => void;
   title: RefObject<HTMLHeadingElement | null>;
   scannedAt: string;
+  onRescan: () => Promise<void>;
 }
 
 export function RepositoryDetail(props: Props) {
@@ -39,6 +40,7 @@ export function RepositoryDetail(props: Props) {
     onCheck,
     title,
     scannedAt,
+    onRescan,
   } = props;
   const article = useRef<HTMLElement>(null);
   const id = repository?.id;
@@ -103,7 +105,14 @@ export function RepositoryDetail(props: Props) {
               )}
             </>
           )}
-          <LoadedSkills agents={agents} loaded={repository.loaded} skills={allSkills} />
+          <LoadedSkills
+            key={repository.id}
+            repository={repository.id}
+            agents={agents}
+            loaded={repository.loaded}
+            skills={allSkills}
+            onRescan={onRescan}
+          />
           <SkillCosts
             agents={agents}
             loaded={repository.loaded}

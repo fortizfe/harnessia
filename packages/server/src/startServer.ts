@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { extname, join, relative, sep } from 'node:path';
 import {
   checkRemote,
+  type Override,
   readSkillDocument,
   type ScanReport,
   type ScanResult,
@@ -12,7 +13,7 @@ import {
   type UpdateStep,
 } from '@harnessia/core';
 import { addUpdates, type PlanUpdate } from './addUpdates';
-import { readPath } from './readPath';
+import { readBody } from './readBody';
 
 export interface PanelServer {
   url: string;
@@ -37,6 +38,8 @@ const TYPES: Record<string, string> = {
   '.svg': 'image/svg+xml',
 };
 
+const BUSY = 'Another change is under way.';
+
 interface Asset {
   type: string;
   body: Buffer;
@@ -54,6 +57,16 @@ export async function startServer(options: {
     plan: PlanUpdate;
     run: (step: UpdateStep) => Promise<StepResult>;
   };
+  /** Whether a skill is on for the user in one repository. */
+  overrides: {
+    read: (repository: string, name: string) => Promise<Override | { problem: string }>;
+    write: (
+      repository: string,
+      name: string,
+      value: unknown,
+      seen: unknown,
+    ) => Promise<Override | { problem: string }>;
+  };
   assetsDir: string;
 }): Promise<PanelServer> {
   const assets = await loadAssets(options.assetsDir);
@@ -63,7 +76,8 @@ export async function startServer(options: {
   const token = randomBytes(32).toString('base64url');
   let running: Promise<ScanReport> | undefined;
   let last: ScanReport | undefined;
-  let updating = false;
+  /** One change to the agents at a time, whatever tab it comes from. */
+  let changing = false;
 
   function report(): Promise<ScanReport> {
     if (running) return running;
@@ -98,8 +112,8 @@ export async function startServer(options: {
       const { method } = request;
       if (method !== 'POST' && method !== 'DELETE')
         return json(405, { error: 'Method not allowed' });
-      const path = await readPath(request);
-      if (path === undefined) return json(400, { error: 'Invalid request' });
+      const path = (await readBody(request))?.path;
+      if (typeof path !== 'string') return json(400, { error: 'Invalid request' });
       try {
         const refused =
           method === 'POST'
@@ -140,8 +154,8 @@ export async function startServer(options: {
     if (update) {
       if (!hasToken(request, token)) return json(401, { error: 'Missing session key' });
       if (request.method !== 'POST') return json(405, { error: 'Method not allowed' });
-      if (updating) return json(409, { error: 'Another update is under way.' });
-      updating = true;
+      if (changing) return json(409, { error: BUSY });
+      changing = true;
       try {
         const { warnings } = await report();
         const found = warnings.find(({ plugin }) => plugin?.update?.id === update[1]);
@@ -160,12 +174,59 @@ export async function startServer(options: {
         if (response.headersSent) response.destroy();
         else json(500, { error: 'The update failed. See the terminal for details.' });
       } finally {
-        updating = false;
+        changing = false;
         // What was scanned before no longer holds.
         running = undefined;
         last = undefined;
       }
       return;
+    }
+
+    // The path and the name are those of the last scan: only ids come from outside.
+    const override = /^\/api\/repositories\/([^/]+)\/skills\/([^/]+)\/override$/.exec(
+      request.url ?? '',
+    );
+    if (override) {
+      if (!hasToken(request, token)) return json(401, { error: 'Missing session key' });
+      const { method } = request;
+      if (method !== 'GET' && method !== 'PUT')
+        return json(405, { error: 'Method not allowed' });
+      const body = method === 'PUT' ? await readBody(request) : undefined;
+      if (method === 'PUT' && !body) return json(400, { error: 'Invalid request' });
+      if (body && changing) return json(409, { error: BUSY });
+      if (body) changing = true;
+      try {
+        const { repositories, skills } = last ?? (await report());
+        const repository = repositories.find(({ id }) => id === override[1]);
+        const skill = skills.find(({ id }) => id === override[2]);
+        // Only the settings of some agents are known, and they do not rule plugins.
+        const isOwn = repository?.loaded.some(
+          (one) =>
+            one.skill === skill?.id &&
+            (one.scope === 'personal' || one.scope === 'project') &&
+            (one.state || one.decidedBy),
+        );
+        if (!repository || !skill || !isOwn) return json(404, { error: 'Not found' });
+        const answer = body
+          ? await options.overrides.write(
+              repository.path,
+              skill.name,
+              body.value,
+              body.seen,
+            )
+          : await options.overrides.read(repository.path, skill.name);
+        if ('problem' in answer) return json(422, { error: answer.problem });
+        return json(200, answer);
+      } catch (error) {
+        console.error(error);
+        return json(500, { error: 'It failed. See the terminal for details.' });
+      } finally {
+        if (body) {
+          changing = false;
+          running = undefined;
+          last = undefined;
+        }
+      }
     }
 
     if (request.method !== 'GET') return json(405, { error: 'Method not allowed' });

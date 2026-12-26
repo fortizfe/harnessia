@@ -1,6 +1,8 @@
 import type { Agent, LoadedSkill, Scope, Skill } from '@harnessia/core';
+import { useState } from 'react';
 import { describeSkills } from './describeSkills';
 import { LoadedTable } from './LoadedTable';
+import { ToggleDialog } from './ToggleDialog';
 
 const GROUPS: [Scope, string][] = [
   ['project', 'This project'],
@@ -10,14 +12,20 @@ const GROUPS: [Scope, string][] = [
 ];
 
 interface Props {
+  /** Id of the repository. */
+  repository: string;
   agents: Agent[];
   loaded: LoadedSkill[];
   /** By id. */
   skills: Map<string, Skill>;
+  onRescan: () => Promise<void>;
 }
 
 /** What each agent has at hand in a repository, wherever it is installed. */
-export function LoadedSkills({ agents, loaded, skills }: Props) {
+export function LoadedSkills(props: Props) {
+  const { repository, agents, loaded, skills, onRescan } = props;
+  const [chosen, setChosen] = useState<LoadedSkill>();
+  const toggled = chosen && skills.get(chosen.skill);
   /** Copies with the same content are the same skill for whoever uses them. */
   const copyOf = ({ skill: id }: LoadedSkill) => {
     const skill = skills.get(id);
@@ -50,7 +58,17 @@ export function LoadedSkills({ agents, loaded, skills }: Props) {
             <summary>
               {label} ({count(group)})
             </summary>
+            {scope === 'plugin' && (
+              <p className="count">
+                The skills of a plugin cannot be turned off one by one, only the whole
+                plugin.
+              </p>
+            )}
+            {scope === 'synced' && (
+              <p className="count">They are turned on and off in claude.ai.</p>
+            )}
             <LoadedTable
+              onToggle={setChosen}
               label={label}
               agents={columns}
               rows={[...rows].map(([key, its]) => {
@@ -66,6 +84,21 @@ export function LoadedSkills({ agents, loaded, skills }: Props) {
           </details>
         );
       })}
+      {chosen && toggled && (
+        <ToggleDialog
+          repository={repository}
+          skill={toggled}
+          turnOn={chosen.state === 'off'}
+          affected={loaded.filter(
+            ({ agent, skill, plugin }) =>
+              agent === chosen.agent &&
+              !plugin &&
+              skills.get(skill)?.name === toggled.name,
+          )}
+          onRescan={onRescan}
+          onClose={() => setChosen(undefined)}
+        />
+      )}
     </section>
   );
 }
