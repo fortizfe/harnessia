@@ -1,7 +1,7 @@
-import { access } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { AgentAdapter, SkillRoot } from '@harnessia/core';
+import { exists } from './exists';
 import { findProjects } from './findProjects';
 
 /** An agent that reads its skills from fixed folders, such as `.agents/skills`. */
@@ -10,7 +10,7 @@ export function fileAgent(agent: {
   name: string;
   /** Its own folder, which is there when it is set up. */
   home: () => string;
-  /** Folders with the skills of the user, besides its own if it says so. */
+  /** Folders whose `skills` are of the user. */
   personal: () => string[];
   project: string[];
 }): AgentAdapter {
@@ -20,16 +20,15 @@ export function fileAgent(agent: {
     async locate(folders) {
       const [{ found }, isConfigured] = await Promise.all([
         findProjects(folders),
-        access(agent.home()).then(
-          () => true,
-          () => false,
-        ),
+        exists(agent.home()),
       ]);
       const personal = isConfigured ? agent.personal() : [];
       const roots: SkillRoot[] = [
         ...personal.map((folder) => ({
           path: join(folder, 'skills'),
           scope: 'personal' as const,
+          // In the folder of Claude Code, it holds skills but is not one.
+          skip: ['synced'],
         })),
         ...found
           // Skills for Claude Code say nothing about an agent that is not here.

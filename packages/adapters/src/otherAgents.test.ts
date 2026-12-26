@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -90,6 +90,23 @@ describe('skills of the other agents', () => {
       'personal',
       'elsewhere/skills',
     ]);
+  });
+
+  it('do not hide a repository that the folder of the user links to', async () => {
+    await add('code', 'mine', '.git');
+    await symlink(join(code, 'mine'), join(home, '.agents'), 'junction');
+
+    const [claude] = adapters;
+    expect((await claude?.locate([code]))?.repositories).toEqual([join(code, 'mine')]);
+  });
+
+  it('leave out what Claude Code syncs in the folder it shares with Cursor', async () => {
+    await add('.cursor');
+    const { roots = [] } =
+      (await adapters.find(({ id }) => id === 'cursor')?.locate([code])) ?? {};
+
+    const shared = roots.find(({ path }) => path === join(home, '.claude', 'skills'));
+    expect(shared?.skip).toEqual(['synced']);
   });
 
   it('of the user are not those of a project when the whole home is searched', async () => {

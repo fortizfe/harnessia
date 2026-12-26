@@ -1,9 +1,10 @@
 import type { Dirent } from 'node:fs';
-import { access, readdir, realpath } from 'node:fs/promises';
+import { readdir, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { Warning } from '@harnessia/core';
 import { claudeFolder } from './claudeFolder';
+import { exists } from './exists';
 
 const SKIPPED = new Set([
   ...['node_modules', '.git', 'build', 'dist', 'target', '.next', '.dart_tool'],
@@ -39,16 +40,15 @@ async function walkFolders(folders: string[]): Promise<Projects> {
   // Real paths, like those of the search folders.
   const home = await realpath(homedir()).catch(homedir);
   // The agents' own folders hold copies and plugins, not projects.
-  const owned = [
-    claudeFolder(),
+  const config = claudeFolder();
+  const own = new Set([
+    await realpath(config).catch(() => config),
+    // Not where they link to, which may be a repository.
     ...['.agents', '.codex', '.copilot', '.cursor', '.gemini'].map((n) => join(home, n)),
-  ];
+  ]);
   // Data of other applications, which may even be on a remote disk: only if asked for.
   const skipped = new Set([join(home, 'Library'), join(home, 'AppData')]);
-  const seen = new Set(
-    await Promise.all(owned.map((path) => realpath(path).catch(() => path))),
-  );
-  const own = new Set(seen);
+  const seen = new Set(own);
 
   let level = folders;
   while (level.length > 0) {
@@ -74,10 +74,7 @@ async function walkFolders(folders: string[]): Promise<Projects> {
             next.push(child);
             if (!AGENT_FOLDERS.includes(entry.name) || own.has(child)) continue;
             const skills = join(child, 'skills');
-            const hasSkills = await access(skills).then(
-              () => true,
-              () => false,
-            );
+            const hasSkills = await exists(skills);
             if (hasSkills) found.push({ project: path, folder: entry.name });
           }
         }),

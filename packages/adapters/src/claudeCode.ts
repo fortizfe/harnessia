@@ -1,7 +1,7 @@
-import { access } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AgentAdapter, SkillRoot } from '@harnessia/core';
 import { claudeFolder } from './claudeFolder';
+import { exists } from './exists';
 import { findProjects } from './findProjects';
 import { listFolders } from './listFolders';
 import { readInstalledPlugins } from './readInstalledPlugins';
@@ -20,10 +20,7 @@ export const claudeCode: AgentAdapter = {
         readInstalledPlugins(config),
         readSyncedPlugins(config),
         listFolders(synced),
-        access(config).then(
-          () => true,
-          () => false,
-        ),
+        exists(config),
       ]);
 
     const roots: SkillRoot[] = [
