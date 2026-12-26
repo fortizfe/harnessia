@@ -70,5 +70,5 @@ export function useScan() {
     };
   }, [refresh]);
 
-  return { report, loading, error, refresh, changeFolder };
+  return { report, loading, error, refresh, rescan: load, changeFolder };
 }

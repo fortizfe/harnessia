@@ -25,6 +25,7 @@ it('explains the versions of a plugin instead of listing its folders', () => {
         },
         { kind: 'duplicate-name', paths: ['/one', '/two'], message: 'Same name' },
       ]}
+      onRescan={async () => {}}
     />,
   );
 
@@ -42,4 +43,6 @@ it('explains the versions of a plugin instead of listing its folders', () => {
   expect(screen.getByText('Skills in more than one version: a, b')).toBeDefined();
   expect(screen.queryByText('/cache/4/a')).toBeNull();
   expect(screen.getByText('/one')).toBeDefined();
+  // It is not known how to update this one.
+  expect(screen.queryByRole('button', { hidden: true })).toBeNull();
 });

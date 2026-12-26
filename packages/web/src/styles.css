@@ -79,6 +79,10 @@ h2 {
   text-wrap: balance;
 }
 
+dialog h2 {
+  font-size: 1.5rem;
+}
+
 header p {
   margin: 0;
 }
@@ -1077,6 +1081,40 @@ article.panel {
 .warnings code {
   display: block;
   color: var(--muted);
+}
+
+dialog {
+  width: min(42rem, 100% - 2rem);
+  max-height: calc(100dvh - 2rem);
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: var(--surface);
+  color: var(--text);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+
+.steps {
+  display: grid;
+  gap: 0.75rem;
+  padding-left: 1.5rem;
+  font-size: 0.875rem;
+}
+
+.steps > li > * {
+  display: block;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  margin-top: 1rem;
 }
 
 .copies {

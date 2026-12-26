@@ -166,13 +166,13 @@ describe('plugin skills', () => {
       {
         path: join(user, 'skills'),
         scope: 'plugin',
-        plugin: { name: 'one@market', version: '1.0', file },
+        plugin: { name: 'one@market', version: '1.0', scope: 'user', file },
       },
       {
         path: join(project, 'skills'),
         scope: 'plugin',
         project: code,
-        plugin: { name: 'two@market', version: undefined, file },
+        plugin: { name: 'two@market', version: undefined, scope: 'project', file },
       },
     ]);
   });

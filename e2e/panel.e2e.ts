@@ -1,7 +1,9 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import {
+  chmod,
   mkdir,
   mkdtemp,
+  readFile,
   realpath,
   rename,
   rm,
@@ -657,6 +659,62 @@ test('gives one warning for a plugin in two versions', async ({ page }) => {
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations).toEqual([]);
   }
+  await rm(join(configDir, 'plugins'), { recursive: true });
+});
+
+test('updates a plugin once its commands are confirmed', async ({ page }) => {
+  test.skip(process.platform === 'win32', 'The fake Claude Code is a shell script');
+  await addPluginTwice();
+  const list = join(configDir, 'plugins', 'installed_plugins.json');
+  // What Claude Code would leave: both copies in the folder of the last version.
+  const after = (await readFile(list, 'utf8')).replaceAll('1.0.0', '2.0.0');
+  await writeFile(`${list}.after`, after);
+  const claude = join(configDir, 'bin', 'claude');
+  await writeFile(
+    claude,
+    `#!/bin/sh
+case "$*" in
+  *project*) [ "$(pwd)" = "${join(home, 'work', 'app')}" ] && /bin/cp "${list}.after" "${list}" ;;
+esac
+echo '{"outcome":"ok","updateOutcome":"updated","oldVersion":"1.0.0","newVersion":"2.0.0"}'
+`,
+  );
+  await chmod(claude, 0o755);
+
+  await page.setViewportSize({ width: 360, height: 700 });
+  await page.goto(url);
+  await page.getByText('Warnings (2)').click();
+  const update = page.getByRole('button', { name: 'Update all copies of tools@market' });
+  await update.click();
+  const dialog = page.getByRole('dialog', { name: 'Update tools@market' });
+  await expect(dialog.getByRole('listitem')).toHaveCount(3);
+  await expectToFit(page);
+  expect(await dialog.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations).toEqual([]);
+  }
+  // Nothing behind it can be reached.
+  for (const name of ['Cancel', 'Update']) {
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('button', { name })).toBeFocused();
+  }
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(update).toBeFocused();
+
+  await update.click();
+  await dialog.getByRole('button', { name: 'Update' }).click();
+  await expect(dialog.getByRole('status')).toHaveText(
+    'Every copy is in the same version',
+  );
+  await expect(dialog).toContainText('Updated from 1.0.0 to 2.0.0');
+  await expect(page.getByText('Warnings (1)')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(page.locator('.warnings summary')).toBeFocused();
+
+  await rm(claude);
   await rm(join(configDir, 'plugins'), { recursive: true });
 });
 

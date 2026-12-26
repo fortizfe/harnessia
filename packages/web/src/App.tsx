@@ -14,7 +14,7 @@ import { WarningList } from './WarningList';
 const placeOf = (view: string) => (view.startsWith('repo/') ? '' : view);
 
 export function App() {
-  const { report, loading, error, refresh, changeFolder } = useScan();
+  const { report, loading, error, refresh, rescan, changeFolder } = useScan();
   const positions = useRef(new Map<string, number>());
   const view = useView((from) => positions.current.set(placeOf(from), window.scrollY));
   const place = placeOf(view);
@@ -93,7 +93,7 @@ export function App() {
           <>
             <div className="notes" hidden={Boolean(id)}>
               <FolderEditor folders={report.folders} onChange={changeFolder} />
-              <WarningList warnings={report.warnings} />
+              <WarningList warnings={report.warnings} onRescan={rescan} />
             </div>
             <div hidden={place !== ''}>
               <RepositoryList

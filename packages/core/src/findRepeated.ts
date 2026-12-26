@@ -54,10 +54,11 @@ function copiesOf(plugin: string, skills: Skill[]): PluginCopy[] {
   const copies = new Map<string, PluginCopy>();
   for (const { scope, plugin: from, project } of skills.flatMap((s) => s.installations)) {
     if (scope !== 'plugin' || from?.name !== plugin) continue;
-    const { version } = from;
-    copies.set(JSON.stringify([project, version]), {
+    const { version, scope: installed } = from;
+    copies.set(JSON.stringify([project, version, installed]), {
       ...(version && { version }),
       ...(project && { project }),
+      ...(installed && { scope: installed }),
     });
   }
   return [...copies.values()].sort((a, b) =>
