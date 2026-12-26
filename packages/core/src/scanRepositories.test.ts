@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { scan } from './scan';
-import { commitAll, git, writeSkill } from './testing';
+import { commitAll, fingerprint, git, writeSkill } from './testing';
 
 let base: string;
 let skills: string;
@@ -131,4 +131,15 @@ describe('repositories of a scan', () => {
     ]);
     expect(result.warnings).toMatchObject([{ kind: 'git-missing' }]);
   });
+});
+
+it('changes nothing in the repository nor in the skills', async () => {
+  const one = await writeSkill(join(repo, 'one'));
+  commitAll(repo);
+  await symlink(one, join(skills, 'one'), 'junction');
+  const before = [await fingerprint(repo), await fingerprint(skills)];
+
+  await run(repo);
+
+  expect([await fingerprint(repo), await fingerprint(skills)]).toEqual(before);
 });
