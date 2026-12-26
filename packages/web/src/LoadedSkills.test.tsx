@@ -16,9 +16,9 @@ const one = (skill: string, more: Partial<LoadedSkill> = {}): LoadedSkill => ({
 });
 
 const agents: Agent[] = [
-  { id: 'claude-code', name: 'Claude Code', isConfigured: true },
-  { id: 'codex', name: 'Codex', isConfigured: false },
-  { id: 'cursor', name: 'Cursor', isConfigured: false },
+  { id: 'claude-code', name: 'Claude Code', isConfigured: true, hasUsage: false },
+  { id: 'codex', name: 'Codex', isConfigured: false, hasUsage: false },
+  { id: 'cursor', name: 'Cursor', isConfigured: false, hasUsage: false },
 ];
 
 /** The part of an id before the dash is the name; the rest, its content. */

@@ -21,6 +21,7 @@ const report: ScanReport = {
     {
       name: 'alpha',
       summary: 'Writes release notes',
+      tokens: { listed: 0, name: 0 },
       id: 'alpha',
       realPath: '/repo/alpha',
       installations: [installation('/a'), installation('/b')],
@@ -29,6 +30,7 @@ const report: ScanReport = {
     {
       name: 'beta',
       summary: '<img src=x onerror=alert(1)>',
+      tokens: { listed: 0, name: 0 },
       id: 'beta',
       realPath: '/repo/beta',
       installations: [installation('/c')],
@@ -337,7 +339,12 @@ describe('App', () => {
   it('filters by agent, along with the rest', async () => {
     const [alpha, beta] = report.skills as [Skill, Skill];
     const codex = { ...installation('/a'), agent: 'codex' };
-    const agent = (id: string, name: string) => ({ id, name, isConfigured: true });
+    const agent = (id: string, name: string) => ({
+      id,
+      name,
+      isConfigured: true,
+      hasUsage: false,
+    });
     serve(async () =>
       ok({
         ...report,

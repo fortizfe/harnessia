@@ -14,6 +14,7 @@ const show = (values: Partial<Skill>) =>
         id: 'alpha',
         name: 'alpha',
         summary: 's',
+        tokens: { listed: 0, name: 0 },
         realPath: '/repo/alpha',
         installations: [{ path: '/skills/alpha', agent: 'a', scope: 'personal' }],
         origin: { kind: 'unknown' },

@@ -8,6 +8,7 @@ import { readHarness } from './readHarness';
 import { readInstalledPlugins } from './readInstalledPlugins';
 import { readStates } from './readStates';
 import { readSyncedPlugins } from './readSyncedPlugins';
+import { readUsage } from './readUsage';
 
 export const claudeCode: AgentAdapter = {
   id: 'claude-code',
@@ -45,5 +46,6 @@ export const claudeCode: AgentAdapter = {
     };
   },
   readHarness: (repository) => readHarness(claudeFolder(), repository),
+  readUsage,
   readStates: (repository) => readStates(claudeFolder(), repository),
 };

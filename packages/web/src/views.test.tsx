@@ -9,6 +9,7 @@ const skill = (name: string): Skill => ({
   id: `id-${name}`,
   name,
   summary: '',
+  tokens: { listed: 0, name: 0 },
   realPath: `/repo/${name}`,
   installations: [],
   origin: { kind: 'unknown' },
