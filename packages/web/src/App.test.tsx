@@ -18,6 +18,7 @@ const report: ScanReport = {
     {
       name: 'alpha',
       summary: 'Writes release notes',
+      id: 'alpha',
       realPath: '/repo/alpha',
       installations: [installation('/a'), installation('/b')],
       origin: { kind: 'unknown' },
@@ -25,6 +26,7 @@ const report: ScanReport = {
     {
       name: 'beta',
       summary: '<img src=x onerror=alert(1)>',
+      id: 'beta',
       realPath: '/repo/beta',
       installations: [installation('/c')],
       origin: { kind: 'unknown' },
@@ -237,7 +239,13 @@ describe('App', () => {
         skills: [
           { ...alpha, installations: [installation('/a'), project] },
           { ...beta, origin: { kind: 'declared', name: 'x', file: '/f' } },
-          { ...beta, name: 'gamma', realPath: '/g', installations: [project] },
+          {
+            ...beta,
+            id: 'gamma',
+            name: 'gamma',
+            realPath: '/g',
+            installations: [project],
+          },
         ],
       }),
     );

@@ -1,10 +1,12 @@
 import type { Origin, Scope } from '@harnessia/core';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { FilterSelect } from './FilterSelect';
 import { FolderEditor } from './FolderEditor';
 import { Skeleton } from './Skeleton';
 import { SkillCard } from './SkillCard';
+import { SkillDetail } from './SkillDetail';
 import { useScan } from './useScan';
+import { useSkillId } from './useSkillId';
 import { WarningList } from './WarningList';
 
 const SCOPES: Record<Scope, string> = {
@@ -25,6 +27,23 @@ export function App() {
   const [scope, setScope] = useState('');
   const [origin, setOrigin] = useState('');
   const search = useRef<HTMLInputElement>(null);
+  const position = useRef(0);
+  const opened = useRef('');
+  const id = useSkillId(() => {
+    position.current = window.scrollY;
+  });
+
+  // Back on the list: where it was, on the skill that was open.
+  useLayoutEffect(() => {
+    if (id) {
+      opened.current = id;
+    } else if (opened.current) {
+      window.scrollTo(0, position.current);
+      const link = document.getElementById(`skill-${opened.current}`);
+      (link ?? search.current)?.focus({ preventScroll: true });
+      opened.current = '';
+    }
+  }, [id]);
 
   const wanted = query.trim().toLowerCase();
   const skills = (report?.skills ?? []).filter(
@@ -68,8 +87,17 @@ export function App() {
           </div>
         )}
         {!report && loading && <Skeleton />}
+        {report && id && (
+          <SkillDetail
+            key={id}
+            id={id}
+            skill={report.skills.find((skill) => skill.id === id)}
+            scannedAt={report.scannedAt}
+          />
+        )}
         {report && (
-          <>
+          // Hidden, not removed: it keeps what was typed, chosen and unfolded.
+          <div hidden={Boolean(id)}>
             <label className="visually-hidden" htmlFor="search">
               Search skills
             </label>
@@ -118,7 +146,7 @@ export function App() {
                 <SkillCard key={skill.realPath} skill={skill} />
               ))}
             </ul>
-          </>
+          </div>
         )}
       </main>
     </>

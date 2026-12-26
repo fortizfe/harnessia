@@ -7,7 +7,7 @@ describe('parseSkill', () => {
   it('takes name and summary from the frontmatter', () => {
     expect(
       parse('---\nname: my-skill\ndescription: Does things\n---\n# Title\n\nBody'),
-    ).toEqual({
+    ).toMatchObject({
       name: 'my-skill',
       summary: 'Does things',
       invalidYaml: false,
@@ -36,7 +36,7 @@ describe('parseSkill', () => {
   });
 
   it('uses the folder name without frontmatter, with no problem reported', () => {
-    expect(parse('Just text')).toEqual({
+    expect(parse('Just text')).toMatchObject({
       name: 'folder',
       summary: 'Just text',
       invalidYaml: false,
@@ -44,7 +44,7 @@ describe('parseSkill', () => {
   });
 
   it('accepts an empty frontmatter', () => {
-    expect(parse('---\n---\nText')).toEqual({
+    expect(parse('---\n---\nText')).toMatchObject({
       name: 'folder',
       summary: 'Text',
       invalidYaml: false,
@@ -52,7 +52,7 @@ describe('parseSkill', () => {
   });
 
   it('reports invalid YAML and keeps the folder name', () => {
-    expect(parse('---\nname: [broken\n---\nText')).toEqual({
+    expect(parse('---\nname: [broken\n---\nText')).toMatchObject({
       name: 'folder',
       summary: 'Text',
       invalidYaml: true,

@@ -1,5 +1,6 @@
+import { createHash } from 'node:crypto';
 import type { Dirent } from 'node:fs';
-import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
+import { lstat, readdir, realpath, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { addSources } from './addSources';
 import type {
@@ -12,6 +13,7 @@ import type {
   WarningKind,
 } from './model';
 import { parseSkill } from './parseSkill';
+import { readSkillFile } from './readSkillFile';
 
 export async function scan(
   adapters: AgentAdapter[],
@@ -60,18 +62,13 @@ export async function scan(
       return;
     }
 
-    let text: string;
+    let text: string | undefined;
     try {
-      const file = join(realPath, 'SKILL.md');
-      // Skill content is untrusted: reading a pipe or a device could hang the scan.
-      // A link to any other file could put its content, such as a secret, in the output.
-      if (basename(await realpath(file)).toLowerCase() !== 'skill.md') {
+      text = await readSkillFile(realPath);
+      if (text === undefined) {
         warn('unreadable', [path], 'SKILL.md links to a file with another name');
         return;
       }
-      if (!(await stat(file)).isFile())
-        throw Object.assign(new Error(), { code: 'ENOENT' });
-      text = await readFile(file, 'utf8');
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
         warn('missing-skill-file', [path], 'The folder has no SKILL.md');
@@ -83,6 +80,7 @@ export async function scan(
     if (invalidYaml)
       warn('invalid-yaml', [path], 'The SKILL.md frontmatter is not valid');
     skills.set(realPath, {
+      id: createHash('sha256').update(realPath).digest('hex').slice(0, 16),
       name,
       summary,
       realPath,

@@ -11,6 +11,7 @@ const show = (values: Partial<Skill>) =>
   render(
     <SkillCard
       skill={{
+        id: 'alpha',
         name: 'alpha',
         summary: 's',
         realPath: '/repo/alpha',
@@ -72,12 +73,14 @@ describe('SkillCard', () => {
     show({ origin: { kind: 'repository', name: 'you/repo', path: '/repo', url } });
     expect(screen.getByRole('group')).not.toHaveProperty('open', true);
 
+    // The name first, which opens the detail.
+    await userEvent.tab();
     await userEvent.tab();
     expect(document.activeElement?.textContent).toBe('Location of alpha');
     await userEvent.click(document.activeElement as Element);
 
     expect(screen.getByRole('group')).toHaveProperty('open', true);
-    expect(valueUnder('Installed at')).toBe('/skills/alpha');
+    expect(valueUnder('Installed at')).toBe('/skills/alpha personal');
     expect(valueUnder('Real path')).toBe('/repo/alpha');
     expect(valueUnder('Remote')).toBe(url);
   });
@@ -104,7 +107,8 @@ describe('SkillCard', () => {
       'synced',
       'synced · tools@market',
     ]) {
-      expect(screen.getByText(text)).toBeDefined();
+      // On the card and next to its path.
+      expect(screen.getAllByText(text).length).toBeGreaterThan(0);
     }
   });
 });

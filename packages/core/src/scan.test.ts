@@ -216,3 +216,17 @@ describe('scan', () => {
     expect(await fingerprint(base)).toEqual(before);
   });
 });
+
+describe('scan ids', () => {
+  it('gives each skill an id that only depends on its real path', async () => {
+    await skill(join(skills, 'a'));
+    await skill(join(skills, 'b'));
+
+    const ids = async () => (await scan([adapter()])).skills.map((s) => s.id);
+    const first = await ids();
+
+    expect(first).toEqual(await ids());
+    expect(new Set(first).size).toBe(2);
+    for (const id of first) expect(id).toMatch(/^[0-9a-f]{16}$/);
+  });
+});

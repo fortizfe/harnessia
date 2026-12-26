@@ -272,3 +272,63 @@ describe('startServer', () => {
     expect(scans).toHaveLength(2);
   });
 });
+
+describe('GET /api/skills/<id>', () => {
+  const skill = (realPath: string) => ({
+    id: 'abc',
+    name: 'one',
+    summary: '',
+    realPath,
+    installations: [],
+    origin: { kind: 'unknown' as const },
+  });
+  const withSkill = () =>
+    start(async () => ({ ...result, skills: [skill(join(assetsDir, 'one'))] }));
+
+  beforeAll(async () => {
+    await mkdir(join(assetsDir, 'one'));
+    await writeFile(join(assetsDir, 'one', 'SKILL.md'), '---\nname: one\n---\nText');
+  });
+
+  it('serves the document of a skill in the scan', async () => {
+    await withSkill();
+
+    const reply = await get('/api/skills/abc');
+
+    expect(reply.status).toBe(200);
+    expect(JSON.parse(reply.body)).toEqual({
+      metadata: 'name: one',
+      body: 'Text',
+      invalidYaml: false,
+    });
+  });
+
+  it('needs the session key', async () => {
+    await withSkill();
+
+    expect((await get('/api/skills/abc', { 'x-harnessia-token': 'no' })).status).toBe(
+      401,
+    );
+  });
+
+  it.each(['nope', '..%2fone', '%2Fetc%2Fpasswd', ''])(
+    'finds nothing for the id "%s"',
+    async (id) => {
+      await withSkill();
+
+      expect((await get(`/api/skills/${id}`)).status).toBe(404);
+    },
+  );
+
+  it('finds nothing when the file is gone', async () => {
+    await start(async () => ({ ...result, skills: [skill(join(assetsDir, 'gone'))] }));
+
+    expect((await get('/api/skills/abc')).status).toBe(404);
+  });
+
+  it('only reads', async () => {
+    await withSkill();
+
+    expect((await get('/api/skills/abc', {}, 'POST')).status).toBe(405);
+  });
+});
