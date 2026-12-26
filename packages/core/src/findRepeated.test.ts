@@ -55,6 +55,20 @@ it('gives every copy, also those that share a folder', () => {
   ]);
 });
 
+it('gives also the copies whose skills have other names', () => {
+  const skills = [
+    skill('a', '/1/a', plugin('p', '1', '/x')),
+    skill('a', '/2/a', plugin('p', '2')),
+    skill('old', '/0/old', plugin('p', '0', '/y')),
+  ];
+
+  const [warning] = findRepeated(skills);
+
+  expect(warning?.message).toContain('3 versions');
+  expect(warning?.plugin?.copies).toContainEqual({ version: '0', project: '/y' });
+  expect(warning?.plugin?.skills).toEqual(['a']);
+});
+
 it('gives a warning for each plugin', () => {
   const skills = ['p', 'q'].flatMap((name) => [
     skill(name, `/1/${name}`, plugin(name, '1', '/x')),

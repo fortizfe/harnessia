@@ -31,7 +31,7 @@ export function findRepeated(skills: Skill[]): Warning[] {
   }
 
   const versions = [...plugins].map(([name, its]): Warning => {
-    const copies = copiesOf(name, its);
+    const copies = copiesOf(name, skills);
     return {
       kind: 'plugin-versions',
       paths: its.map((skill) => skill.realPath),
