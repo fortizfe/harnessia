@@ -1,9 +1,15 @@
 import type { Repository, ScanReport } from '@harnessia/core';
 import { useEffect, useRef, useState } from 'react';
+import { ageInDays } from './ageInDays';
+import { sessionKey } from './api';
+import { describeProgress } from './describeProgress';
 import { moveItems } from './moveItems';
 import { needsAttention } from './needsAttention';
+import { zoneOf } from './placeDots';
 import { RepositoryDetail } from './RepositoryDetail';
 import { RepositoryRow } from './RepositoryRow';
+import { StatusLegend } from './StatusLegend';
+import { Timeline } from './Timeline';
 import { useChecks } from './useChecks';
 
 interface Props {
@@ -15,6 +21,7 @@ interface Props {
 export function RepositoryList({ report, open }: Props) {
   const { checkOf, check, checkAll, checkingAll, announcement } = useChecks();
   const [onlyAttention, setOnlyAttention] = useState(false);
+  const [zone, setZone] = useState<number>();
   const list = useRef<HTMLUListElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const lastOpen = useRef(open);
@@ -36,8 +43,34 @@ export function RepositoryList({ report, open }: Props) {
   const repositories = report.repositories.toSorted(byLastCommit);
   const readable = repositories.filter((repository) => repository.state);
   const pending = repositories.filter((one) => needsAttention(one, checkOf(one)));
-  const shown = onlyAttention ? pending : repositories;
+  // A filter without its control on screen could not be removed.
+  const isInZone = ({ state }: Repository) =>
+    state?.commit && zoneOf(ageInDays(state.commit.date, report.scannedAt)) === zone;
+  const hasTimeline = readable.some(({ state }) => state?.commit);
+  const shown = repositories
+    .filter((one) => !onlyAttention || readable.length === 0 || pending.includes(one))
+    .filter((one) => zone === undefined || !hasTimeline || isInZone(one));
   const current = open ? repositories.find(({ id }) => id === open) : shown[0];
+
+  const dots = repositories.flatMap((repository) => {
+    const { id, name, state } = repository;
+    if (!state?.commit) return [];
+    const progress = checkOf(repository);
+    return {
+      id,
+      name,
+      date: state.commit.date,
+      href: `#${sessionKey()}/repo/${id}`,
+      facts: [
+        ...(progress ? [describeProgress(progress)] : []),
+        ...(state.modified ? ['Uncommitted changes'] : []),
+      ],
+      check: progress,
+      modified: state.modified,
+      isOpen: repository === current,
+      isDimmed: !shown.includes(repository),
+    };
+  });
 
   return (
     <>
@@ -69,6 +102,24 @@ export function RepositoryList({ report, open }: Props) {
             <p className="count">
               Checking uses the network, with the Git credentials you already have.
             </p>
+            {hasTimeline && (
+              <section className="panel" aria-labelledby="last-commit">
+                <div className="title">
+                  <h3 id="last-commit">Last commit</h3>
+                  <StatusLegend />
+                </div>
+                <Timeline
+                  items={dots}
+                  now={report.scannedAt}
+                  zone={zone}
+                  onZone={(chosen) =>
+                    moveItems(list.current, () =>
+                      setZone(chosen === zone ? undefined : chosen),
+                    )
+                  }
+                />
+              </section>
+            )}
             <div className="filters">
               <button
                 type="button"
@@ -113,6 +164,7 @@ export function RepositoryList({ report, open }: Props) {
               check={current && checkOf(current)}
               onCheck={check}
               title={title}
+              scannedAt={report.scannedAt}
             />
           )}
         </div>
@@ -135,6 +187,6 @@ function describeAll(total: number, pending: number, gitMissing: boolean): strin
 }
 
 function describeShown(count: number): string {
-  if (count === 0) return 'No repositories match this filter';
+  if (count === 0) return 'No repositories match these filters';
   return count === 1 ? '1 repository shown' : `${count} repositories shown`;
 }

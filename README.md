@@ -43,6 +43,10 @@ A repository **needs attention** when it has uncommitted changes or when its las
 found updates, could not reach the remote or failed. **Needs attention** leaves only those
 in the list.
 
+**Last commit** places each repository by how long ago it was committed to. Select one of
+its four periods to see only the repositories in it, or a dot to open its repository. The
+same chart shows when the skills of a repository changed.
+
 **Check** asks the remote for the last commit of your branch (`git ls-remote`), and
 **Check all** does it for every repository, four at a time. Nothing is downloaded and your
 repository is not touched.
