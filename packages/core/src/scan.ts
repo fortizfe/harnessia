@@ -3,6 +3,7 @@ import { lstat, readdir, realpath, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { addSources } from './addSources';
 import { createSkill } from './createSkill';
+import { findRepeated } from './findRepeated';
 import type {
   AgentAdapter,
   Installation,
@@ -105,11 +106,7 @@ export async function scan(
   const sorted = [...skills.values()].sort(
     (a, b) => compare(a.name, b.name) || compare(a.realPath, b.realPath),
   );
-  for (const [name, same] of Map.groupBy(sorted, (skill) => skill.name)) {
-    if (same.length < 2) continue;
-    const paths = same.map((skill) => skill.realPath);
-    warn('duplicate-name', paths, `Different skills are named "${name}"`);
-  }
+  warnings.push(...findRepeated(sorted));
 
   const sources = await addSources(sorted, found);
   warnings.push(...sources.warnings);

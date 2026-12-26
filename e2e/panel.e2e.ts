@@ -619,6 +619,47 @@ test('says why a repository needs attention, until it does not', async ({ page }
   await expect(page.getByRole('button', { name: 'Refresh' })).toBeFocused();
 });
 
+/** Installs a plugin for the user and, in an older version, for a project. */
+async function addPluginTwice() {
+  const plugins = join(configDir, 'plugins');
+  const entries = [];
+  for (const version of ['2.0.0', '1.0.0']) {
+    const installPath = join(plugins, 'cache', 'market', 'tools', version);
+    for (const name of ['tool-one', 'tool-two']) {
+      await mkdir(join(installPath, 'skills', name), { recursive: true });
+      await writeFile(join(installPath, 'skills', name, 'SKILL.md'), version);
+    }
+    entries.push({ scope: 'user', version, installPath });
+  }
+  const project = { scope: 'project', projectPath: join(home, 'work', 'app') };
+  const list = { 'tools@market': [entries[0], { ...entries[1], ...project }] };
+  await writeFile(
+    join(plugins, 'installed_plugins.json'),
+    JSON.stringify({ version: 2, plugins: list }),
+  );
+}
+
+test('gives one warning for a plugin in two versions', async ({ page }) => {
+  await addPluginTwice();
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(url);
+  await page.getByText('Warnings (2)').click();
+
+  const copies = page.getByRole('list', { name: 'Copies of tools@market' });
+  await expect(copies.getByRole('listitem')).toHaveText([
+    '2.0.0 for all your projects',
+    `1.0.0 only in ${join(home, 'work', 'app')}`,
+  ]);
+  await expect(page.locator('.warnings')).toContainText('tool-one, tool-two');
+  await expectToFit(page);
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations).toEqual([]);
+  }
+  await rm(join(configDir, 'plugins'), { recursive: true });
+});
+
 /** No sideways scroll, and targets of at least 44px. */
 async function expectToFit(page: Page) {
   const overflow = await page.evaluate(

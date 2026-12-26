@@ -1,4 +1,5 @@
 import type { Warning } from '@harnessia/core';
+import { PluginCopies } from './PluginCopies';
 
 export function WarningList({ warnings }: { warnings: Warning[] }) {
   if (warnings.length === 0) return null;
@@ -10,9 +11,11 @@ export function WarningList({ warnings }: { warnings: Warning[] }) {
         {warnings.map((warning) => (
           <li key={`${warning.kind} ${warning.paths.join(' ')}`}>
             <span>{warning.message}</span>
-            {warning.paths.map((path) => (
-              <code key={path}>{path}</code>
-            ))}
+            {warning.plugin ? (
+              <PluginCopies {...warning.plugin} />
+            ) : (
+              warning.paths.map((path) => <code key={path}>{path}</code>)
+            )}
           </li>
         ))}
       </ul>
