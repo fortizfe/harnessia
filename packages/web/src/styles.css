@@ -1035,6 +1035,45 @@ article.panel {
   color: var(--warning);
 }
 
+.reasons ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reasons p {
+  margin: 0.25rem 0 0;
+}
+
+.files {
+  font-size: 0.875rem;
+}
+
+.reasons .files {
+  margin-top: 0.5rem;
+}
+
+.files li {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.reasons > ul > li + li {
+  margin-top: 1rem;
+}
+
+.files span {
+  color: var(--muted);
+}
+
+/* A name may have spaces at its ends and line breaks. */
+.files code {
+  white-space: pre-wrap;
+}
+
 .warnings code {
   display: block;
   color: var(--muted);

@@ -66,6 +66,61 @@ describe('repositories of a scan', () => {
     expect((await only(repo))?.state?.modified).toBe(true);
   });
 
+  it('tells what changed in each file, and a new folder as one change', async () => {
+    for (const name of ['gone', 'removed', 'staged', 'touched'])
+      await writeFile(join(repo, name), 'x');
+    commitAll(repo);
+    expect((await only(repo))?.state).not.toHaveProperty('changes');
+
+    await rm(join(repo, 'gone'));
+    git(repo, 'rm', '-q', 'removed');
+    await writeFile(join(repo, 'staged'), 'y');
+    await writeFile(join(repo, 'added'), 'x');
+    git(repo, 'add', 'staged', 'added');
+    await writeFile(join(repo, 'touched'), 'y');
+    await writeSkill(join(repo, 'folder'));
+    await writeFile(join(repo, 'folder', 'other'), 'x');
+    await writeFile(join(repo, ' años b'), 'x');
+
+    const changes = (await only(repo))?.state?.changes;
+    expect(changes?.total).toBe(7);
+    const files = changes?.files.map(({ path, status }) => [path.normalize(), status]);
+    expect(Object.fromEntries(files ?? [])).toEqual({
+      added: 'new',
+      gone: 'deleted',
+      removed: 'deleted',
+      staged: 'modified',
+      touched: 'modified',
+      'folder/': 'new',
+      ' años b': 'new',
+    });
+  });
+
+  it('tells the files in conflict', async () => {
+    await writeFile(join(repo, 'a'), 'x');
+    commitAll(repo);
+    git(repo, 'checkout', '-q', '-b', 'other');
+    await writeFile(join(repo, 'a'), 'y');
+    commitAll(repo);
+    git(repo, 'checkout', '-q', 'main');
+    await writeFile(join(repo, 'a'), 'z');
+    commitAll(repo);
+    expect(() => git(repo, 'merge', '-q', 'other')).toThrow();
+
+    expect((await only(repo))?.state?.changes).toEqual({
+      total: 1,
+      files: [{ path: 'a', status: 'conflicted' }],
+    });
+  });
+
+  it('gives the first 100 changes and how many there are', async () => {
+    for (let i = 0; i < 110; i += 1) await writeFile(join(repo, `file-${i}`), 'x');
+
+    const changes = (await only(repo))?.state?.changes;
+    expect(changes?.total).toBe(110);
+    expect(changes?.files).toHaveLength(100);
+  });
+
   it('lists a repository with no remote, no commits or no branch', async () => {
     expect(await only(repo)).toMatchObject({
       name: 'repo',

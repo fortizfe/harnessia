@@ -1,5 +1,10 @@
 // @vitest-environment jsdom
-import type { Repository, ScanReport } from '@harnessia/core';
+import type {
+  FileChange,
+  Repository,
+  RepositoryState,
+  ScanReport,
+} from '@harnessia/core';
 import {
   cleanup,
   fireEvent,
@@ -22,8 +27,17 @@ const repository = (name: string, more: Partial<Repository> = {}): Repository =>
   skills: [],
   ...more,
 });
+const changes: RepositoryState['changes'] = {
+  total: 1,
+  files: [{ path: 'a', status: 'modified' }],
+};
 const committed = (date: string, modified = false) => ({
-  state: { branch: 'main', commit: { ...commit, date }, modified },
+  state: {
+    branch: 'main',
+    commit: { ...commit, date },
+    modified,
+    ...(modified && { changes }),
+  },
 });
 
 const spare = {
@@ -380,14 +394,17 @@ describe('open repository', () => {
 
   it('says what a repository is missing', async () => {
     report.repositories = [
-      repository('empty', { url: undefined, state: { branch: 'main', modified: true } }),
+      repository('empty', {
+        url: undefined,
+        state: { branch: 'main', modified: true, changes },
+      }),
       repository('loose', { state: { commit } }),
       repository('broken', { state: undefined }),
     ];
     render(<App />);
 
     const empty = await open('empty');
-    for (const text of ['No commits yet', 'No remote', 'Uncommitted changes']) {
+    for (const text of ['No commits yet', 'No remote', '1 uncommitted change']) {
       expect(empty.getByText(text)).toBeDefined();
     }
     const loose = await open('loose');
@@ -396,6 +413,89 @@ describe('open repository', () => {
     const broken = await open('broken');
     expect(broken.getByText('Git could not read this repository.')).toBeDefined();
     expect(broken.queryByRole('button')).toBeNull();
+  });
+
+  describe('that needs attention', () => {
+    const block = async (name: string) =>
+      within((await open(name)).getByRole('region', { name: 'Needs attention' }));
+    const changed = (total: number, files: FileChange[]) =>
+      repository('alpha', {
+        state: { branch: 'main', commit, modified: true, changes: { total, files } },
+      });
+
+    it('lists what changed and what to do, once', async () => {
+      report.repositories = [
+        changed(3, [
+          { path: 'a <b>.txt', status: 'modified' },
+          { path: 'folder/', status: 'new' },
+          { path: 'gone', status: 'deleted' },
+        ]),
+        repository('beta'),
+      ];
+      render(<App />);
+
+      const alpha = await block('alpha');
+      expect(alpha.getByText('3 uncommitted changes')).toBeDefined();
+      expect(alpha.getByText(/^Commit them/)).toBeDefined();
+      const files = within(alpha.getByRole('list', { name: 'Changed files' }));
+      expect(files.getAllByRole('listitem').map((one) => one.textContent)).toEqual([
+        'Modified a <b>.txt',
+        'New folder/',
+        'Deleted gone',
+      ]);
+      expect(alpha.queryByText(/ more$/)).toBeNull();
+      expect((await detail('alpha')).queryByText('Changes')).toBeNull();
+
+      const beta = await open('beta');
+      expect(beta.queryByRole('region', { name: 'Needs attention' })).toBeNull();
+      expect(beta.getByText('No uncommitted changes')).toBeDefined();
+    });
+
+    it('says how many changes are not listed', async () => {
+      const files = Array.from({ length: 100 }, (_, i) => ({
+        path: `file-${i}`,
+        status: 'new' as const,
+      }));
+      report.repositories = [changed(110, files)];
+      render(<App />);
+
+      const alpha = await block('alpha');
+      expect(alpha.getByText('110 uncommitted changes')).toBeDefined();
+      expect(alpha.getByText('10 more')).toBeDefined();
+    });
+
+    it.each([
+      ['updates', undefined, /Updates available · checked at/, /git pull/],
+      ['unreachable', 'Timed out', 'Timed out', /credentials/],
+    ])('explains a check that ends in %s, once', async (status, reason, text, step) => {
+      report.repositories = [changed(1, [{ path: 'a', status: 'modified' }])];
+      answer = async () => result(status, reason);
+      render(<App />);
+      const alpha = await open('alpha');
+      await userEvent.click(alpha.getByRole('button', { name: 'Check alpha' }));
+
+      expect(await alpha.findByText(step)).toBeDefined();
+      expect(alpha.getAllByText(text)).toHaveLength(1);
+      expect(alpha.getByText('1 uncommitted change')).toBeDefined();
+
+      answer = async () => result('up-to-date');
+      await userEvent.click(alpha.getByRole('button', { name: 'Check alpha' }));
+      expect(await alpha.findByText(/Up to date/)).toBeDefined();
+      expect(alpha.queryByText(step)).toBeNull();
+    });
+
+    it('explains a check that failed', async () => {
+      answer = async () => new Response(null, { status: 500 });
+      render(<App />);
+      const alpha = await open('alpha');
+      await userEvent.click(alpha.getByRole('button', { name: 'Check alpha' }));
+
+      const reasons = within(
+        await alpha.findByRole('region', { name: 'Needs attention' }),
+      );
+      expect(reasons.getByText(/The check failed/)).toBeDefined();
+      expect(reasons.getByText(/try again/)).toBeDefined();
+    });
   });
 
   it('says so when it is no longer there', async () => {

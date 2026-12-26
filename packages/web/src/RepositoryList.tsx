@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ageInDays } from './ageInDays';
 import { sessionKey } from './api';
 import { describeProgress } from './describeProgress';
+import { findReasons } from './findReasons';
 import { moveItems } from './moveItems';
-import { needsAttention } from './needsAttention';
 import { zoneOf } from './placeDots';
 import { RepositoryDetail } from './RepositoryDetail';
 import { RepositoryRow } from './RepositoryRow';
@@ -45,7 +45,7 @@ export function RepositoryList({ report, open }: Props) {
   const byDate = report.repositories.toSorted(byLastCommit);
   const repositories = mostActive ? byDate.toSorted(byActivity) : byDate;
   const readable = repositories.filter((repository) => repository.state);
-  const pending = repositories.filter((one) => needsAttention(one, checkOf(one)));
+  const pending = repositories.filter((one) => findReasons(one, checkOf(one)).length > 0);
   // A filter without its control on screen could not be removed.
   const isInZone = ({ state }: Repository) =>
     state?.commit && zoneOf(ageInDays(state.commit.date, report.scannedAt)) === zone;

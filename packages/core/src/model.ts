@@ -39,11 +39,23 @@ export interface RepositoryState {
   commit?: { id: string; date: string; subject: string };
   /** There are changes that are not committed. Missing when git could not look. */
   modified?: boolean;
+  /** The changes that are not committed, if there are any. */
+  changes?: {
+    total: number;
+    /** Only the first ones, when there are many. */
+    files: FileChange[];
+  };
   /**
    * Commits of the current branch in each of the last 52 weeks, oldest first. Missing
    * when they cannot all be counted, as in a shallow clone.
    */
   activity?: number[];
+}
+
+export interface FileChange {
+  /** Inside the repository. It ends in `/` for a new folder, which counts as one. */
+  path: string;
+  status: 'modified' | 'new' | 'deleted' | 'conflicted';
 }
 
 /** What asking the remote of a repository says. */

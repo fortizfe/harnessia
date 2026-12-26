@@ -1,9 +1,12 @@
 import { access, readdir, readFile } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
-import type { Origin, RepositoryState, Version } from './model';
+import type { FileChange, Origin, RepositoryState, Version } from './model';
 import { publicUrl, repositoryName } from './publicUrl';
 import { readActivity } from './readActivity';
 import { type GitOptions, runGit, unlessAbsent } from './runGit';
+
+/** Changed files listed for each repository. */
+const LISTED = 100;
 
 type RepositoryOrigin = Extract<Origin, { kind: 'repository' }>;
 
@@ -157,14 +160,28 @@ async function readState(git: GitOptions): Promise<RepositoryState> {
     const [header = '', date = '', subject = ''] = (await runGit(log, git)).split('\n');
     state.commit = { id: header.replace('commit ', ''), date, subject };
   }
-  const status = ['status', '--porcelain', '--untracked-files=normal'];
-  await runGit([...status, '--ignore-submodules=all'], git).then(
+  const status = ['status', '--porcelain', '-z', '--untracked-files=normal'];
+  await runGit([...status, '--no-renames', '--ignore-submodules=all'], git).then(
     (output) => {
-      state.modified = output !== '';
+      const changes = split(output);
+      const total = changes.length;
+      state.modified = total > 0;
+      if (total > 0)
+        state.changes = { total, files: changes.slice(0, LISTED).map(describeChange) };
     },
     () => {},
   );
   return state;
+}
+
+/** Each entry is two letters, of the index and of the disk, a space and the path. */
+function describeChange(entry: string): FileChange {
+  const code = entry.slice(0, 2);
+  const path = entry.slice(3);
+  if (code.includes('U') || code === 'AA' || code === 'DD')
+    return { path, status: 'conflicted' };
+  if (code.includes('D')) return { path, status: 'deleted' };
+  return { path, status: code === '??' || code.includes('A') ? 'new' : 'modified' };
 }
 
 async function hasCommits(git: GitOptions): Promise<boolean> {
