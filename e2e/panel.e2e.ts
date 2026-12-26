@@ -853,7 +853,6 @@ test('chooses the base of the team and starts from it', async ({ page }) => {
   const panel = page.getByRole('region', { name: 'you/skills' });
   await expect(panel).toContainText('Other packages (1)');
   await expect(panel).toContainText('not committed');
-  await page.screenshot({});
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     await page.waitForFunction(() => document.getAnimations().length === 0);
@@ -866,7 +865,6 @@ test('chooses the base of the team and starts from it', async ({ page }) => {
   await expect(panel).toBeVisible();
   await page.setViewportSize({ width: 360, height: 800 });
   await expectToFit(page);
-  await page.screenshot({});
   await page.getByRole('link', { name: 'Repositories' }).click();
   await row(page, 'you/checked').click();
   await page.getByRole('button', { name: 'Start from another repository' }).click();
