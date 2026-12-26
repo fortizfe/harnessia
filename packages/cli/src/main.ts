@@ -7,6 +7,7 @@ import {
   adapters,
   addBase,
   chooseBase,
+  compareCommits,
   excludeProject,
   overrides,
   planToggle,
@@ -14,19 +15,34 @@ import {
   runUpdate,
   starter,
 } from '@harnessia/adapters';
-import { createSearchFolders, createSettings, scan } from '@harnessia/core';
+import {
+  createSearchFolders,
+  createSettings,
+  findRepositoryRoot,
+  scan,
+} from '@harnessia/core';
 import { startServer } from '@harnessia/server';
 import { openBrowser } from './openBrowser';
 import { summarize } from './summarize';
+import { toMarkdown } from './toMarkdown';
 import { toReportHtml } from './toReportHtml';
 
-function readMode(): 'json' | 'report' | 'panel' | 'usage' {
+type Mode = 'json' | 'report' | 'panel' | 'usage' | { range: string; isJson: boolean };
+
+function readMode(): Mode {
   try {
     const { values } = parseArgs({
-      options: { json: { type: 'boolean' }, report: { type: 'boolean' } },
+      options: {
+        json: { type: 'boolean' },
+        report: { type: 'boolean' },
+        diff: { type: 'string' },
+      },
     });
-    if (values.json && values.report) return 'usage';
-    return values.json ? 'json' : values.report ? 'report' : 'panel';
+    const { json: isJson = false, report, diff: range } = values;
+    if (range === '' || range?.includes('...') || (report && (isJson || range)))
+      return 'usage';
+    if (range) return { range, isJson };
+    return isJson ? 'json' : report ? 'report' : 'panel';
   } catch {
     return 'usage';
   }
@@ -77,9 +93,27 @@ async function writeReport() {
   );
 }
 
+async function printChanges(range: string, isJson: boolean) {
+  const [from = '', to = ''] = range.split('..');
+  const repository = await findRepositoryRoot(process.cwd());
+  const changes = repository
+    ? await compareCommits(repository, from || 'HEAD', to || 'HEAD')
+    : { problem: 'This folder is not inside a Git repository.' };
+  if ('problem' in changes) {
+    console.error(changes.problem);
+    process.exitCode = 1;
+    return;
+  }
+  process.stdout.write(
+    isJson ? `${JSON.stringify(changes, null, 2)}\n` : toMarkdown(changes),
+  );
+}
+
 const mode = readMode();
 if (mode === 'json') {
   process.stdout.write(`${JSON.stringify(await scanAll(), null, 2)}\n`);
+} else if (typeof mode === 'object') {
+  await printChanges(mode.range, mode.isJson);
 } else if (mode === 'report') {
   await writeReport();
 } else if (mode === 'panel') {
@@ -96,6 +130,8 @@ if (mode === 'json') {
   console.log(`Harnessia is running at ${url}\nPress Ctrl+C to stop.`);
   openBrowser(url);
 } else {
-  console.error('Usage: harnessia [--json | --report]');
+  console.error(
+    'Usage: harnessia [--json | --report | --diff <commit>[..<commit>] [--json]]',
+  );
   process.exitCode = 1;
 }

@@ -31,8 +31,9 @@ The panel opens on your repositories. In every view, **Search folders** says whe
 Harnessia looks for projects and **Warnings** what it could not read. Press **Refresh**,
 or come back to the tab, to scan again.
 
-Add `--json` to print the scan in the terminal instead, or `--report` to
-[write a report](#a-report-to-share).
+Add `--json` to print the scan in the terminal instead, `--report` to
+[write a report](#a-report-to-share), or `--diff` to
+[compare two commits](#what-changes-between-two-commits).
 
 ## Repositories and updates
 
@@ -296,6 +297,27 @@ It is one page that needs nothing else, runs nothing and does not use the networ
 names of your repositories and skills**, but not their folders, your user or any address.
 Harnessia never replaces a file: if you have a report of today, move it first. If you run it
 inside a repository, take care not to commit it.
+
+## What changes between two commits
+
+In a repository, `harnessia --diff main` says what is different for agents between `main` and
+your last commit. Give both with `--diff <commit>..<commit>`. It has:
+
+- The skills of the repository that are added, changed or removed, in the folder of any agent
+  that Harnessia knows, and the tokens that this adds to every session of Claude Code. A skill
+  in a subfolder counts too, although it is only loaded there.
+- The instructions of its root, with the difference in size.
+- The MCP servers of `.mcp.json`, and the hooks, plugins and permissions of
+  `.claude/settings.json`. You see which ones are different, but never their commands, addresses
+  or variables.
+
+`claude -p`, which is how Claude Code runs in CI,
+[starts the hooks and MCP servers of a repository without asking](https://code.claude.com/docs/en/headless),
+so Harnessia warns you when there is a new one or it is different.
+
+It is written in Markdown, or in JSON if you add `--json`. Only what is committed counts, and
+nothing of your own settings does: everybody gets the same. It uses no network and changes
+nothing in the repository. In a shallow clone a commit may be missing: Harnessia says which one.
 
 ## Which skills it finds
 

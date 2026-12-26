@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { commitAll, git } from '@harnessia/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 // Runs the built command: `npm test` builds it first.
@@ -38,12 +39,13 @@ const ownHome = () => ({
   CLAUDE_CONFIG_DIR: configDir,
 });
 
-const run = (...args: string[]) =>
+const runIn = (cwd: string, ...args: string[]) =>
   spawnSync(process.execPath, [command, ...args], {
     encoding: 'utf8',
-    cwd: home,
+    cwd,
     env: { ...process.env, ...ownHome() },
   });
+const run = (...args: string[]) => runIn(home, ...args);
 
 describe('harnessia', () => {
   it('prints the scan as JSON and nothing else', () => {
@@ -159,14 +161,45 @@ describe('harnessia', () => {
     expect(run('--report').stdout).toContain(home);
   });
 
-  it.each([[['--nope']], [['extra']], [['--json', '--report']]])(
-    'shows the usage for %j',
-    (args) => {
-      const { status, stdout, stderr } = run(...args);
+  it('compares the harness of two commits, as text or as JSON', async () => {
+    const repo = join(home, 'app');
+    await mkdir(join(repo, 'src'), { recursive: true });
+    git(repo, 'init', '-q');
+    await writeFile(join(repo, 'src', 'a.md'), 'x');
+    const from = commitAll(repo);
+    await writeFile(join(repo, 'AGENTS.md'), 'Be brief');
+    const to = commitAll(repo);
 
-      expect(status).toBe(1);
-      expect(stdout).toBe('');
-      expect(stderr).toContain('Usage: harnessia [--json | --report]');
-    },
-  );
+    // From any folder of it.
+    const inside = join(repo, 'src');
+    expect(runIn(inside, '--diff', from).stdout).toContain('Added `AGENTS.md`');
+    expect(runIn(inside, '--diff', `${to}..${to}`).stdout).toContain('Nothing changes');
+    const { stdout } = runIn(inside, '--diff', `${from}..HEAD`, '--json');
+    expect(JSON.parse(stdout)).toMatchObject({ from, to });
+
+    for (const [folder, range, reason] of [
+      [repo, 'nope', '"nope" is not a commit'],
+      [home, 'HEAD', 'not inside a Git repository'],
+    ] as const) {
+      const failed = runIn(folder, '--diff', range);
+      expect(failed.status).toBe(1);
+      expect(failed.stdout).toBe('');
+      expect(failed.stderr).toContain(reason);
+    }
+  });
+
+  it.each([
+    [['--nope']],
+    [['extra']],
+    [['--json', '--report']],
+    [['--diff', 'a', '--report']],
+    [['--diff', '']],
+    [['--diff', 'a...b']],
+  ])('shows the usage for %j', (args) => {
+    const { status, stdout, stderr } = run(...args);
+
+    expect(status).toBe(1);
+    expect(stdout).toBe('');
+    expect(stderr).toContain('Usage: harnessia [--json | --report | --diff');
+  });
 });

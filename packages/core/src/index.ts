@@ -1,12 +1,17 @@
 export * from './checkRemote';
 export * from './compareFolder';
+export { tokensIn } from './estimateTokens';
 export * from './findPublished';
 export * from './findUncommitted';
 export { idOf } from './idOf';
 export * from './isShared';
 export type * from './model';
+export { parseSkill } from './parseSkill';
 export { publicUrl, repositoryName } from './publicUrl';
+export { findRepositoryRoot } from './readRepository';
 export * from './readSkillDocument';
+export * from './readTree';
+export { findGitProblem } from './runGit';
 export * from './scan';
 export * from './searchFolders';
 export * from './settings';
