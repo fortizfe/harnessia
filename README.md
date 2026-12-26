@@ -171,6 +171,27 @@ if it has something that is not pushed, or if **Check** finds something new: the
 be the version that your team has. When you
 [start a project](#starting-a-project-from-another), the base is the first in the list.
 
+### Who follows the base
+
+Below, each of your repositories is compared with each part of the base. It reads what APM
+wrote in `apm.lock.yaml`, without using the network or running APM.
+
+| State           | What it means                                                                                       |
+| --------------- | --------------------------------------------------------------------------------------------------- |
+| Up to date      | It is there as the base has it now, and its files are as APM left them.                             |
+| Missing         | The project does not have it.                                                                       |
+| Out of date     | The base has changed it since the project installed it. You see both commits.                       |
+| Changed by hand | Some of its files are different or gone. You see which ones.                                        |
+| Not known       | It cannot be compared, for example because its commit is not in your copy of the base. You see why. |
+
+A repository without an `apm.lock.yaml` cannot be compared: skills that were copied by hand
+do not count. **Leave out** takes from the map a repository that does not have to follow the
+base. What a project has besides the base is counted, but it is not a problem. Files that only
+differ in their line endings are the same, as for APM. In MCP servers, the variables and
+headers are not compared, and only those of Claude Code are looked for in the project.
+
+`harnessia --json` has all of this in `base`.
+
 ## Skills
 
 Open **Skills** to see how many of your skills come from your repositories, and which

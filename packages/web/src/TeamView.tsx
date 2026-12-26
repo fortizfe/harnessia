@@ -3,6 +3,7 @@ import { sessionKey } from './api';
 import { BaseForm } from './BaseForm';
 import { BaseParts } from './BaseParts';
 import { CheckStatus } from './CheckStatus';
+import { TeamMap } from './TeamMap';
 import type { Checks } from './useChecks';
 
 interface Props {
@@ -35,8 +36,8 @@ export function TeamView({ report, checks, onRescan }: Props) {
       </div>
       <p>
         It is a repository with the skills, plugins and MCP servers that you have agreed
-        on, listed in its <code>apm.yml</code>. New projects can start from it. Choosing
-        it changes no repository.
+        on, listed in its <code>apm.yml</code>. New projects can start from it, and here
+        you see which of the others follow it. Choosing it changes no repository.
       </p>
       {base && (
         <section className="panel team-base" aria-labelledby="base-name">
@@ -74,6 +75,9 @@ export function TeamView({ report, checks, onRescan }: Props) {
         isChosen={base !== undefined}
         onRescan={onRescan}
       />
+      {base && !base.problem && (
+        <TeamMap base={base} repositories={repositories} onRescan={onRescan} />
+      )}
     </>
   );
 }

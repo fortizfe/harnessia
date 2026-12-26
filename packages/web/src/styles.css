@@ -656,7 +656,9 @@ dd {
   overflow-wrap: anywhere;
 }
 
-.loaded th .note {
+.loaded th .note,
+.map th .note,
+.map td .note {
   font-weight: 400;
 }
 
@@ -1087,7 +1089,7 @@ article.panel {
     box-shadow: none;
   }
 
-  div.panel {
+  .explorer > div.panel {
     display: none;
   }
 
@@ -1356,4 +1358,92 @@ dialog select {
 .base-form p {
   flex-basis: 100%;
   margin: 0;
+}
+
+.map {
+  overflow-x: auto;
+  margin: 1rem 0;
+  overflow-wrap: normal;
+}
+
+.team-map {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.map :is(th, td) {
+  min-width: 9rem;
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+/* Next to the name, which is as high as a button. */
+.map td {
+  padding-top: 1.125rem;
+}
+
+.map th:first-child {
+  position: sticky;
+  left: 0;
+  min-width: 11rem;
+  background: var(--surface);
+}
+
+.map tbody th > a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.state {
+  display: block;
+}
+
+.same .state {
+  color: var(--muted);
+}
+
+/* Not by colour alone: each one says what it is. */
+.differs .state {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.column {
+  display: none;
+}
+
+@media (max-width: 52rem) {
+  .team-map,
+  .map :is(tbody, tr, th, td) {
+    display: block;
+    min-width: 0;
+  }
+
+  .map thead {
+    display: none;
+  }
+
+  .map :is(tbody th, td) {
+    padding: 0.5rem 0;
+    border: 0;
+  }
+
+  .map tr {
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .map th:first-child {
+    position: static;
+  }
+
+  .column {
+    display: block;
+    font-weight: 600;
+  }
 }

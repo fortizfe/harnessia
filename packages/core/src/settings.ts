@@ -8,6 +8,8 @@ export interface Saved {
   folders?: string[];
   /** Path of the repository that the others are compared with. */
   base?: string;
+  /** Paths of the repositories that do not follow it. */
+  excluded?: string[];
 }
 
 export type Settings = ReturnType<typeof createSettings>;
@@ -19,16 +21,16 @@ export function createSettings(file: string) {
   async function read(): Promise<{ saved: Saved; isDamaged: boolean }> {
     try {
       const content = JSON.parse(await readFile(file, 'utf8'));
-      const { folders, base } = content;
-      const areFolders =
-        Array.isArray(folders) && folders.every((path) => typeof path === 'string');
+      const { folders, base, excluded } = content;
       return {
         saved: {
-          ...(areFolders && { folders }),
+          ...(arePaths(folders) && { folders }),
           ...(typeof base === 'string' && { base }),
+          ...(arePaths(excluded) && { excluded }),
         },
         isDamaged:
-          !(areFolders || folders === undefined) ||
+          !(arePaths(folders) || folders === undefined) ||
+          !(arePaths(excluded) || excluded === undefined) ||
           !(typeof base === 'string' || base === undefined) ||
           Array.isArray(content),
       };
@@ -56,3 +58,6 @@ export function createSettings(file: string) {
     },
   };
 }
+
+const arePaths = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((path) => typeof path === 'string');

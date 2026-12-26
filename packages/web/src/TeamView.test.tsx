@@ -2,7 +2,7 @@
 import type { Base, Repository, ScanReport } from '@harnessia/core';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 
 const repository = (id: string, isStarted: boolean, more = {}): Repository => ({
@@ -20,6 +20,8 @@ const model = repository('model', true, { state: { branch: 'main', commit } });
 const chosen: Base = {
   path: '/code/model',
   repository: 'model',
+  projects: [],
+  excluded: [],
   parts: [
     { id: 'skill a', kind: 'skill', name: 'review' },
     {
@@ -59,6 +61,13 @@ beforeEach(() => {
       if (url === '/api/scan') return Response.json(report);
       if (url.endsWith('/check'))
         return Response.json({ status: 'updates', checkedAt: '2026-12-26T10:00:00Z' });
+      if (url.startsWith('/api/base/projects/')) {
+        const { isExcluded } = JSON.parse(String(options.body));
+        const id = url.split('/').at(-1) ?? '';
+        const base = report.base as Base;
+        report = { ...report, base: { ...base, excluded: isExcluded ? [id] : [] } };
+        return Response.json({});
+      }
       if (refusal) return Response.json({ error: refusal }, { status: 422 });
       const id = JSON.parse(String(options.body)).repository;
       report = { ...report, base: id ? { ...chosen, repository: id } : undefined };
@@ -133,11 +142,101 @@ it('warns when it may not be the version of the team', async () => {
 });
 
 it('warns when it is gone, and lets choose another', async () => {
-  report.base = { path: '/code/gone', problem: 'It is not in the last scan.', parts: [] };
+  report.base = {
+    ...chosen,
+    path: '/code/gone',
+    repository: undefined,
+    problem: 'It is not in the last scan.',
+    parts: [],
+  };
   render(<App />);
 
   expect(await screen.findByText('It is not in the last scan.')).toBeDefined();
   expect(screen.getByText('/code/gone')).toBeDefined();
   expect(screen.getByLabelText('Change it to')).toBeDefined();
   expect(screen.getByRole('button', { name: 'Stop using a base' })).toBeDefined();
+});
+
+describe('the map', () => {
+  const same = [{ part: 'skill a' }, { part: 'server c' }];
+  beforeEach(() => {
+    const installed = 'a'.repeat(40);
+    const expected = 'b'.repeat(40);
+    report.base = {
+      ...chosen,
+      projects: [
+        { repository: 'other', parts: same, extras: 2 },
+        {
+          repository: 'app',
+          extras: 0,
+          parts: [
+            {
+              part: 'skill a',
+              outdated: { installed, expected },
+              modified: ['x/SKILL.md'],
+            },
+            { part: 'server c', isMissing: true },
+          ],
+        },
+        {
+          repository: 'local',
+          problem: 'It has no apm.lock.yaml.',
+          parts: [],
+          extras: 0,
+        },
+      ],
+    };
+  });
+  const table = () => screen.findByRole('table', { name: /follow/ });
+  const texts = (row: HTMLElement) =>
+    within(row)
+      .getAllByRole('cell')
+      .map((cell) => [...cell.querySelectorAll('.state')].map((one) => one.textContent));
+
+  it('says who follows the base, and why the rest does not', async () => {
+    render(<App />);
+
+    const rows = within(await table()).getAllByRole('row');
+    expect(screen.getByRole('heading', { name: /^1 of 3 repositories/ })).toBeDefined();
+    // A package that no project was compared with has no column.
+    const headers = within(rows[0] as HTMLElement).getAllByRole('columnheader');
+    expect(headers.map((one) => one.textContent)).toEqual([
+      'Repository',
+      'review',
+      'docs',
+    ]);
+    expect(rows[1]?.textContent).toContain('2 more, not of the base');
+    expect(texts(rows[1] as HTMLElement)).toEqual([['Up to date'], ['Up to date']]);
+    expect(texts(rows[2] as HTMLElement)).toEqual([
+      ['Out of dateHas aaaaaaa, the base bbbbbbb', 'Changed by handx/SKILL.md'],
+      ['Missing'],
+    ]);
+    expect(rows[3]?.textContent).toContain('Not comparableIt has no apm.lock.yaml.');
+    expect(screen.getByRole('link', { name: 'you/app' }).getAttribute('href')).toBe(
+      '#key/repo/app',
+    );
+  });
+
+  it('can show only what differs', async () => {
+    render(<App />);
+    await table();
+    const filter = screen.getByRole('button', { name: 'Only what differs (2)' });
+    await userEvent.click(filter);
+
+    expect(within(await table()).getAllByRole('row')).toHaveLength(3);
+    expect(screen.queryByRole('rowheader', { name: /you\/other/ })).toBeNull();
+  });
+
+  it('leaves a repository out, and in again', async () => {
+    render(<App />);
+    await table();
+    await userEvent.click(screen.getByRole('button', { name: 'Leave out you/local' }));
+
+    const status = screen.getByRole('status', { name: 'Map' });
+    await waitFor(() => expect(status.textContent).toBe('you/local is left out'));
+    expect(document.activeElement?.id).toBe('map');
+    await userEvent.click(screen.getByText('Left out (1)'));
+    await userEvent.click(screen.getByRole('button', { name: 'Include you/local' }));
+    await waitFor(() => expect(status.textContent).toBe('you/local is in the map again'));
+  });
 });

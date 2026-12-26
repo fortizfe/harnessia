@@ -22,6 +22,35 @@ export interface Base {
   unpublished?: string;
   /** What it offers. */
   parts: StartPart[];
+  /** The other repositories, against it. */
+  projects: BaseProject[];
+  /** Ids of the repositories that the user says that do not follow it. */
+  excluded: string[];
+}
+
+/** A repository against the base of the team. */
+export interface BaseProject {
+  /** Its id. */
+  repository: string;
+  /** Why it cannot be compared. */
+  problem?: string;
+  /** Of each part of the base that can be compared. */
+  parts: PartState[];
+  /** How many packages and servers it has that are not of the base. */
+  extras: number;
+}
+
+/** It is up to date when there is nothing else than its id. */
+export interface PartState {
+  /** Id of the part of the base. */
+  part: string;
+  isMissing?: boolean;
+  /** Commits, or versions as they were asked for. */
+  outdated?: { installed: string; expected: string };
+  /** Files that are not as they were installed, or are gone. */
+  modified?: string[];
+  /** Why it is not known if it is up to date. */
+  unknown?: string;
 }
 
 export interface Agent {

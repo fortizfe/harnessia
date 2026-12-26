@@ -1,11 +1,18 @@
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { findPublished, repositoryName } from '@harnessia/core';
+import {
+  findPublished,
+  lastCommit,
+  type Repository,
+  repositoryName,
+} from '@harnessia/core';
 import { exists } from './exists';
 import { hideCredentials } from './hideCredentials';
 import { inBatches } from './inBatches';
 import type { Part } from './Part';
+import { packageKey } from './packageKey';
 import { asFields, asText } from './readJson';
+import { readLock } from './readLock';
 import { readReference } from './readReference';
 import { readYaml } from './readYaml';
 import { refer } from './refer';
@@ -19,20 +26,27 @@ const KINDS: Record<string, Part['kind']> = {
 };
 
 /** What a repository with an `apm.yml` offers to others. No network. */
-export async function listBaseParts(root: string): Promise<Part[]> {
+export async function listBaseParts({
+  path: root,
+  url = '',
+}: Repository): Promise<Part[]> {
   const manifest = await readYaml(join(root, 'apm.yml'));
-  const lock = await readYaml(join(root, 'apm.lock.yaml'));
+  const lock = await readLock(root);
   const { apm, mcp } = asFields(manifest?.dependencies);
   const locked = new Map(
-    asList(lock?.dependencies)
-      .map(asFields)
-      .map((one) => [keyOf(asText(one.repo_url), asText(one.virtual_path)), one]),
+    'packages' in lock ? lock.packages.map((one) => [one.key, one]) : [],
   );
 
   const skills = await inBatches(await findSkills(root), async (path): Promise<Part> => {
-    const found = await findPublished(root, join(root, path));
-    const name = path.slice(path.lastIndexOf('/') + 1);
-    return { id: `skill ${path}`, kind: 'skill', name, ...refer(found, NOT_FIXED) };
+    const folder = join(root, path);
+    return {
+      id: `skill ${path}`,
+      kind: 'skill',
+      name: path.slice(path.lastIndexOf('/') + 1),
+      ...refer(await findPublished(root, folder), NOT_FIXED),
+      isOwn: true,
+      place: { url, path, commit: await lastCommit(root, folder) },
+    };
   });
 
   const packages = asList(apm).map((dependency): Part => {
@@ -45,15 +59,15 @@ export async function listBaseParts(root: string): Promise<Part[]> {
       const reason = 'Harnessia does not know this way to name a package.';
       return { id: `package ${name}`, kind: 'package', name, reason };
     }
-    const repository = repositoryName(found.url);
-    const key = keyOf(repository, found.path);
-    const entry = asFields(locked.get(key));
-    const commit = asText(entry.resolved_commit) ?? found.commit;
+    const key = packageKey(found.url, found.path);
+    const entry = locked.get(key);
+    const place = { ...found, commit: entry?.commit ?? found.commit };
     return {
-      id: `package ${found.url} ${found.path}`,
-      kind: KINDS[asText(entry.package_type) ?? ''] ?? 'package',
-      name: key.slice(key.lastIndexOf('/') + 1),
-      ...refer({ ...found, commit }, NOT_FIXED),
+      id: `package ${key}`,
+      kind: KINDS[entry?.type ?? ''] ?? 'package',
+      name: (found.path || (repositoryName(found.url) ?? key)).replace(/.*\//, ''),
+      ...refer(place, NOT_FIXED),
+      place,
     };
   });
 
@@ -61,7 +75,11 @@ export async function listBaseParts(root: string): Promise<Part[]> {
     const fields = asFields(server);
     const name = hideCredentials(asText(server) ?? asText(fields.name) ?? '');
     if (fields.registry === false)
-      return serverPart(name, { ...fields, type: fields.transport ?? fields.type });
+      return {
+        ...serverPart(name, { ...fields, type: fields.transport ?? fields.type }),
+        // Only what is compared: the rest may have a secret.
+        declared: { url: fields.url, command: fields.command, args: fields.args },
+      };
     const part = { id: `server ${name}`, kind: 'server' as const, name };
     if (!/^\w[\w./-]*$/.test(name))
       return { ...part, reason: 'Its name cannot go in a command.' };
@@ -77,9 +95,6 @@ export async function listBaseParts(root: string): Promise<Part[]> {
 }
 
 const asList = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-
-const keyOf = (repository = '', path = '') =>
-  [repository, path].filter(Boolean).join('/').toLowerCase();
 
 /** APM only looks in `.apm` when there are none in `skills`. */
 async function findSkills(root: string): Promise<string[]> {
