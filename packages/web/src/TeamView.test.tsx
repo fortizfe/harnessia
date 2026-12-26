@@ -96,6 +96,7 @@ it('chooses, shows what it offers and stops using it', async () => {
 
   const status = screen.getByRole('status', { name: 'Team base' });
   await waitFor(() => expect(status.textContent).toBe('Team base saved'));
+  expect(document.activeElement).toBe(screen.getByLabelText('Change it to'));
   const panel = within(screen.getByRole('region', { name: 'you/model' }));
   expect(panel.getByText('abcdef1')).toBeDefined();
   expect(panel.getByRole('heading', { name: 'Skills (1)' })).toBeDefined();

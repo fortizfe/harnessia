@@ -28,8 +28,8 @@ export function BaseForm({ repositories, base, isChosen, onRescan }: Props) {
       await onRescan();
       setChosen('');
       setStatus(repository ? 'Team base saved' : 'There is no team base now');
-      // The button may be gone, and the focus with it.
-      if (!repository) document.getElementById('base')?.focus();
+      // The button is gone or disabled, and the focus with it.
+      document.getElementById('base')?.focus();
     }
     setIsSaving(false);
   }

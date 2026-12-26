@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createSettings, type Repository, type ScanResult } from '@harnessia/core';
@@ -64,6 +64,7 @@ dependencies:
     - other/plugins/three
     - other/loose#v1
     - other/latest
+    - gitlab.com/other/latest
     - ./packages/four
   mcp:
     - io.example/registry
@@ -92,6 +93,7 @@ dependencies:
     { kind: 'plugin', name: 'three', reference: 'other/plugins/three#def' },
     { kind: 'package', name: 'loose', reference: 'other/loose#v1' },
     { kind: 'package', name: 'latest', reference: 'other/latest', note },
+    { kind: 'package', name: 'latest', reference: 'gitlab.com/other/latest', note },
     { kind: 'package', name: './packages/four', reason },
     {
       kind: 'server',
@@ -156,4 +158,10 @@ it('is only saved if it can be used', async () => {
   expect(await saved()).toBe(root);
   await chooseBase(settings);
   expect(await saved()).toBeUndefined();
+
+  // Saving would lose the folders that are written there.
+  const damaged = '{"folders":["/code",7]}';
+  await writeFile(settings.file, damaged);
+  expect(await chooseBase(settings, repository())).toContain('not valid');
+  expect(await readFile(settings.file, 'utf8')).toBe(damaged);
 });

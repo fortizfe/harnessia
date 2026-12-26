@@ -47,7 +47,7 @@ export async function listBaseParts(root: string): Promise<Part[]> {
     const entry = asFields(locked.get(key));
     const commit = asText(entry.resolved_commit) ?? found.commit;
     return {
-      id: `package ${key}`,
+      id: `package ${found.url} ${found.path}`,
       kind: KINDS[asText(entry.package_type) ?? ''] ?? 'package',
       name: key.slice(key.lastIndexOf('/') + 1),
       ...refer({ ...found, commit }, NOT_FIXED),
