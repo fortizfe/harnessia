@@ -155,7 +155,10 @@ describe('checkRemote', () => {
     git(repo, 'config', 'core.sshCommand', `${trap('ssh')}; false`);
     git(repo, 'config', 'credential.helper', `!${trap('credential')}`);
     git(repo, 'config', 'core.askPass', join(base, 'ask'));
-    git(repo, 'config', `url.ext::${trap('rewrite')} .insteadOf`, 'host:');
+    // `% ` is how `ext::` writes a space inside one argument. The last space keeps the rest of
+    // the original address apart.
+    const rewrite = `url.ext::sh -c touch% ${slashed(join(base, 'ran-rewrite'))} .insteadOf`;
+    git(repo, 'config', rewrite, 'host:');
     git(repo, 'config', 'remote.origin.uploadpack', `${trap('pack')}; git-upload-pack`);
 
     expect(await status()).toBe('up-to-date');
@@ -163,8 +166,13 @@ describe('checkRemote', () => {
       (await readdir(base)).filter((name) => name.startsWith('ran-'));
     expect(await marks()).toEqual([]);
 
-    // Control: run inside the repository, git does obey it.
-    expect(() => git(repo, 'ls-remote', 'origin')).toThrow();
-    expect(await marks()).not.toEqual([]);
+    // Controls: run inside the repository, git does obey it.
+    const inside = (...options: string[]) =>
+      expect(() => git(repo, ...options, 'ls-remote', 'origin')).toThrow();
+    inside('-c', 'protocol.ext.allow=always');
+    expect(await marks()).toEqual(['ran-rewrite']);
+    git(repo, 'config', '--unset', rewrite);
+    inside();
+    expect(await marks()).toContain('ran-ssh');
   });
 });
