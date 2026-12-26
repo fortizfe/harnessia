@@ -593,6 +593,32 @@ test('at 360px a repository covers the list and gives the focus back', async ({
   await expect(article).toBeHidden();
 });
 
+test('says why a repository needs attention, until it does not', async ({ page }) => {
+  const changed = join(home, 'empty', 'checked', `${'long-name-'.repeat(12)}.txt`);
+  await writeFile(changed, 'x');
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(`${url}`);
+  await expect(page.getByRole('heading', { level: 2 })).toContainText('1 of 2');
+  await row(page, 'you/checked').click();
+  const reasons = page.getByRole('region', { name: 'Needs attention' });
+  await expect(reasons).toContainText('1 uncommitted change');
+  await expect(reasons.getByRole('listitem').last()).toContainText('New long-name-');
+  await expectToFit(page);
+
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.waitForFunction(() => document.getAnimations().length === 0);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations).toEqual([]);
+  }
+
+  await rm(changed);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole('button', { name: 'Refresh' }).click();
+  await expect(reasons).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Refresh' })).toBeFocused();
+});
+
 /** No sideways scroll, and targets of at least 44px. */
 async function expectToFit(page: Page) {
   const overflow = await page.evaluate(

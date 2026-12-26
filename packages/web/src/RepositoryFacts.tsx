@@ -16,8 +16,17 @@ export function RepositoryFacts({ repository }: { repository: Repository }) {
               ? `${state.commit.id.slice(0, 7)} · ${formatDay(state.commit.date)} · ${state.commit.subject}`
               : 'No commits yet'}
           </dd>
-          <dt>Changes</dt>
-          <dd>{describeChanges(state.modified)}</dd>
+          {/* The reasons to need attention already list them. */}
+          {!state.changes && (
+            <>
+              <dt>Changes</dt>
+              <dd>
+                {state.modified === undefined
+                  ? 'Could not be checked'
+                  : 'No uncommitted changes'}
+              </dd>
+            </>
+          )}
         </>
       )}
       <dt>Path</dt>
@@ -30,9 +39,4 @@ export function RepositoryFacts({ repository }: { repository: Repository }) {
       )}
     </dl>
   );
-}
-
-function describeChanges(modified?: boolean): string {
-  if (modified === undefined) return 'Could not be checked';
-  return modified ? 'Uncommitted changes' : 'No uncommitted changes';
 }

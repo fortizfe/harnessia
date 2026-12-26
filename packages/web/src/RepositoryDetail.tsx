@@ -1,9 +1,11 @@
 import type { Repository, Skill } from '@harnessia/core';
 import { type RefObject, useLayoutEffect, useRef } from 'react';
 import { ActivityChart } from './ActivityChart';
+import { AttentionReasons } from './AttentionReasons';
 import { sessionKey } from './api';
 import { CheckStatus } from './CheckStatus';
 import { describeSkills } from './describeSkills';
+import { findReasons } from './findReasons';
 import { RepositoryFacts } from './RepositoryFacts';
 import { Timeline } from './Timeline';
 import type { Check } from './useChecks';
@@ -24,6 +26,7 @@ export function RepositoryDetail(props: Props) {
   const { repository, skills, gitMissing, check, onCheck, title, scannedAt } = props;
   const article = useRef<HTMLElement>(null);
   const id = repository?.id;
+  const reasons = repository ? findReasons(repository, check) : [];
   const dated = skills.flatMap(({ id, name, version }) =>
     // Other versions have no date.
     version?.date
@@ -64,7 +67,13 @@ export function RepositoryDetail(props: Props) {
       </div>
       {repository && (
         <>
-          {check && <CheckStatus check={check} />}
+          {reasons.length > 0 && (
+            <AttentionReasons repository={repository} check={check} reasons={reasons} />
+          )}
+          {/* Unless it is already one of the reasons. */}
+          {check && reasons.every((reason) => reason === 'changes') && (
+            <CheckStatus check={check} />
+          )}
           {!repository.state && !gitMissing && (
             <p className="attention">Git could not read this repository.</p>
           )}

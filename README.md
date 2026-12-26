@@ -41,7 +41,8 @@ uncommitted changes and the skills it has, also the ones you have not installed.
 
 A repository **needs attention** when it has uncommitted changes or when its last check
 found updates, could not reach the remote or failed. **Needs attention** leaves only those
-in the list.
+in the list. Select one to see each reason, what you can do about it and the files that
+changed: the first 100, with a new folder as a single change.
 
 **Last commit** places each repository by how long ago it was committed to. Select one of
 its four periods to see only the repositories in it, or a dot to open its repository. The
@@ -213,7 +214,9 @@ and one from a plugin has `plugin`. There is no `version` when the files cannot 
 
 `availableSkills` are the skills that a repository has and you have not installed, with no
 `installations`. A repository has no `state` when Git cannot read it, and no
-`state.modified` when Git could not look at its changes in time. `state.activity` is a
+`state.modified` when Git could not look at its changes in time. With uncommitted changes,
+`state.changes` has their `total` and the first 100 `files`, each with its `path` and a
+`status`: `modified`, `new`, `deleted` or `conflicted`. `state.activity` is a
 list of 52 numbers: the commits of the current branch in each of the last 52 weeks, oldest
 first. It is missing when there are no commits, in a shallow clone, or when Git could not
 count them. `--json` never uses the network.
