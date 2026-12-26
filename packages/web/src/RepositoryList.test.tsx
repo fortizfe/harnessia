@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import type { Repository, ScanReport } from '@harnessia/core';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
@@ -269,6 +276,85 @@ describe('timeline of last commits', () => {
 
     expect((await open('alpha')).getByText('Past week').textContent).toBe('1 Past week');
     expect((await open('beta')).queryByText('Past week')).toBeNull();
+  });
+});
+
+describe('commits per week', () => {
+  /** Commits by how many weeks ago they are. */
+  const active = (name: string, date: string, weeks: Record<number, number>) =>
+    repository(name, {
+      state: {
+        branch: 'main',
+        commit: { ...commit, date },
+        activity: Array.from({ length: 52 }, (_, i) => weeks[51 - i] ?? 0),
+      },
+    });
+  const summary = '14 commits in the last year, 12 in the busiest week';
+
+  beforeEach(() => {
+    report.repositories = [
+      active('calm', '2026-12-25T12:00:00Z', { 0: 1 }),
+      active('busy', '2026-12-20T12:00:00Z', { 0: 2, 3: 12 }),
+      active('old', '2024-01-01T12:00:00Z', {}),
+      repository('partial', committed('2026-12-01T12:00:00Z')),
+    ];
+  });
+
+  it('gives the total in each row, or nothing when it is not known', async () => {
+    render(<App />);
+    expect((await row('calm')).textContent).toContain('1 commit');
+    expect((await row('busy')).textContent).toContain('14 commits');
+    expect((await row('old')).textContent).toContain('0 commits');
+    expect((await row('partial')).textContent).not.toContain('commits');
+  });
+
+  it('sorts by the most active, those not known last, and back', async () => {
+    render(<App />);
+    expect(await names()).toEqual(['calm', 'busy', 'partial', 'old']);
+
+    const sort = screen.getByRole('combobox', { name: 'Sort by' });
+    await userEvent.selectOptions(sort, 'Most active');
+    expect(await names()).toEqual(['busy', 'calm', 'old', 'partial']);
+
+    await userEvent.selectOptions(sort, 'Latest commit');
+    expect(await names()).toEqual(['calm', 'busy', 'partial', 'old']);
+  });
+
+  it('goes through the weeks with the keyboard', async () => {
+    render(<App />);
+    const busy = await open('busy');
+    expect(busy.getByText(summary)).toBeDefined();
+    const weeks = busy.getByRole('slider', { name: 'Commits per week' });
+    expect(weeks.getAttribute('aria-valuetext')).toBe('2 commits, week of 19 Dec 2026');
+
+    fireEvent.change(weeks, { target: { value: '48' } });
+
+    expect(weeks.getAttribute('aria-valuetext')).toBe('12 commits, week of 28 Nov 2026');
+    expect(document.querySelector('.tooltip')?.textContent).toBe(
+      '12 commitsWeek of 28 Nov 2026',
+    );
+    fireEvent.blur(weeks);
+    expect(document.querySelector('.tooltip')).toBeNull();
+  });
+
+  it('has the same in a table, with only the weeks that have commits', async () => {
+    render(<App />);
+    const busy = await open('busy');
+    await userEvent.click(busy.getByText('Commits as a table'));
+
+    const rows = busy.getAllByRole('row').map((one) => one.textContent);
+    expect(rows).toEqual(['Week ofCommits', '19 Dec 20262', '28 Nov 202612']);
+  });
+
+  it('says why there is no chart', async () => {
+    render(<App />);
+    const old = await open('old');
+    expect(old.getByText('No commits in the last year')).toBeDefined();
+    expect(old.queryByRole('slider')).toBeNull();
+
+    const partial = await open('partial');
+    expect(partial.getByText('Commits could not be counted.')).toBeDefined();
+    expect(partial.queryByRole('slider')).toBeNull();
   });
 });
 

@@ -72,7 +72,11 @@ export function Timeline({ items, now, zone, onZone }: Props) {
             </a>
           ))}
         {about && (
-          <Tooltip x={about.x} y={(about.level + 1) * DOT + 12} onClose={close}>
+          <Tooltip
+            x={`${about.x}px`}
+            y={`${(about.level + 1) * DOT + 12}px`}
+            onClose={close}
+          >
             <strong>{about.name}</strong>
             {[formatAge(about.date, now), ...(about.facts ?? [])].join(' · ')}
           </Tooltip>

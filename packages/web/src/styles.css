@@ -517,6 +517,99 @@ dd {
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
+.row:has(.spark) {
+  grid-template-columns: auto minmax(0, 1fr) 6.5rem;
+}
+
+.spark {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  text-align: right;
+}
+
+.spark svg {
+  display: block;
+  width: 100%;
+  height: 1.875rem;
+  fill: var(--dot);
+}
+
+.weeks {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  height: 9rem;
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--muted);
+}
+
+/* The bar goes up from below its week: that way it changes without being deformed. */
+.week {
+  flex: 1;
+  overflow: hidden;
+}
+
+.week[data-pointed] {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+.week span {
+  display: block;
+  height: 100%;
+  border-radius: 3px 3px 0 0;
+  background: var(--dot);
+  transition: transform var(--move);
+}
+
+.weeks .scale {
+  position: absolute;
+  top: 0.125rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+/* Over the chart, to use it as what it is: a way to go from one week to another. */
+.weeks [type="range"] {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.weeks:has(input:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.axis {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.activity details table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.activity details :is(th, td) {
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.activity details :is(th, td):last-child {
+  text-align: right;
+}
+
 .dot {
   display: grid;
   place-items: center;
@@ -841,6 +934,7 @@ article.panel {
 
   nav::before,
   .place,
+  .week span,
   article.panel,
   [data-open="true"] > article.panel {
     transition: none;

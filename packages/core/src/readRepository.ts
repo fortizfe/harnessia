@@ -2,6 +2,7 @@ import { access, readdir, readFile } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { Origin, RepositoryState, Version } from './model';
 import { publicUrl, repositoryName } from './publicUrl';
+import { readActivity } from './readActivity';
 import { type GitOptions, runGit, unlessAbsent } from './runGit';
 
 type RepositoryOrigin = Extract<Origin, { kind: 'repository' }>;
@@ -63,10 +64,23 @@ export async function readRepository(
     failed: false,
   };
 
+  // Asked once for two uses, and each one deals with its failure.
+  const shallow = readShallowCommits(root, git);
+  shallow.catch(() => {});
+
   try {
     result.state = await readState(git);
   } catch {
     result.failed = true;
+  }
+
+  if (result.state?.commit) {
+    try {
+      // Git counts what a shallow clone has, and does not say that some is missing.
+      if ((await shallow).size === 0) result.state.activity = await readActivity(git);
+    } catch {
+      // The rest of what is known of the repository still counts.
+    }
   }
 
   try {
@@ -74,7 +88,7 @@ export async function readRepository(
 
     const paths = [...tracked].map((folder) => pathOf(folder) || '.');
     const changes = await readChanges(paths, git);
-    const cut = await readShallowCommits(root, git);
+    const cut = await shallow;
 
     for (const folder of tracked) {
       const path = pathOf(folder);

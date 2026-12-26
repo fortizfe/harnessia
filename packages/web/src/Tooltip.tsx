@@ -1,9 +1,9 @@
 import { type ReactNode, useEffect } from 'react';
 
 interface Props {
-  /** The point it is about, in pixels from the bottom left of its container. */
-  x: number;
-  y: number;
+  /** The point it is about, as CSS lengths from the bottom left of its container. */
+  x: string;
+  y: string;
   onClose: () => void;
   children: ReactNode;
 }
@@ -22,7 +22,7 @@ export function Tooltip({ x, y, onClose, children }: Props) {
     // Never beyond the sides of its container.
     <div
       className="tooltip"
-      style={{ left: `clamp(6rem, ${x}px, 100% - 6rem)`, bottom: y }}
+      style={{ left: `clamp(6rem, ${x}, 100% - 6rem)`, bottom: y }}
     >
       {children}
     </div>

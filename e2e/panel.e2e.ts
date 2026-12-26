@@ -257,7 +257,7 @@ for (const width of [360, 1280]) {
     expect(overflow).toBeLessThanOrEqual(0);
 
     for (const target of await page
-      .locator('button:visible, input:visible, select, summary:visible')
+      .locator('button:visible, input:visible, select:visible, summary:visible')
       .all()) {
       const box = await target.boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(44);
@@ -486,6 +486,30 @@ test('filters by the age of the last commit and opens a dot', async ({ page }) =
     await page.mouse.up();
     await expect(page.getByRole('article', { name: shown ?? '' })).toBeVisible();
   }
+});
+
+test('goes through the weeks of a repository by pointer and keyboard', async ({
+  page,
+}) => {
+  await page.goto(url);
+  await row(page, 'you/skills').click();
+  const weeks = page.getByRole('slider', { name: 'Commits per week' });
+  const tooltip = page.locator('.tooltip strong');
+
+  await weeks.scrollIntoViewIfNeeded();
+  const box = await weeks.boundingBox();
+  if (!box) throw new Error('No chart');
+  await page.mouse.move(box.x + box.width - 2, box.y + 20);
+  await expect(tooltip).toHaveText(/^[1-9]\d* commits?$/);
+  await page.mouse.move(box.x + 2, box.y + 20);
+  await expect(tooltip).toHaveText('0 commits');
+
+  await weeks.press('End');
+  await expect(tooltip).toHaveText(/^[1-9]/);
+  await weeks.press('ArrowLeft');
+  await expect(tooltip).toHaveText('0 commits');
+  await weeks.press('Escape');
+  await expect(tooltip).toBeHidden();
 });
 
 test('the open repository never covers the header', async ({ page }) => {

@@ -47,6 +47,11 @@ in the list.
 its four periods to see only the repositories in it, or a dot to open its repository. The
 same chart shows when the skills of a repository changed.
 
+The small chart of each row has its commits per week in the last year, on the current
+branch. Each repository has its own scale, so compare the totals, or sort by **Most
+active**. Select a repository to see its weeks one by one. A shallow clone does not have
+its whole history, so its commits are not counted.
+
 **Check** asks the remote for the last commit of your branch (`git ls-remote`), and
 **Check all** does it for every repository, four at a time. Nothing is downloaded and your
 repository is not touched.
@@ -206,8 +211,10 @@ and one from a plugin has `plugin`. There is no `version` when the files cannot 
 
 `availableSkills` are the skills that a repository has and you have not installed, with no
 `installations`. A repository has no `state` when Git cannot read it, and no
-`state.modified` when Git could not look at its changes in time. `--json` never uses
-the network.
+`state.modified` when Git could not look at its changes in time. `state.activity` is a
+list of 52 numbers: the commits of the current branch in each of the last 52 weeks, oldest
+first. It is missing when there are no commits, in a shallow clone, or when Git could not
+count them. `--json` never uses the network.
 
 Problems never stop the scan. They are listed under `warnings`:
 
