@@ -122,6 +122,20 @@ export interface Warning {
   kind: WarningKind;
   paths: string[];
   message: string;
+  /** Only for `plugin-versions`. */
+  plugin?: {
+    name: string;
+    copies: PluginCopy[];
+    /** Names of its skills that are in more than one version. */
+    skills: string[];
+  };
+}
+
+/** A plugin installed for the whole user, or only for a project. */
+export interface PluginCopy {
+  /** Missing when the plugin does not say it. */
+  version?: string;
+  project?: string;
 }
 
 export type WarningKind =
@@ -131,6 +145,7 @@ export type WarningKind =
   | 'invalid-yaml'
   | 'unreadable'
   | 'duplicate-name'
+  | 'plugin-versions'
   | 'git-missing'
   | 'git-failed'
   | 'search-folder'

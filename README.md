@@ -233,6 +233,7 @@ Problems never stop the scan. They are listed under `warnings`:
 | `search-folder`      | A folder of your list no longer exists or is outside your home folder.                                                       |
 | `invalid-config`     | The configuration of Harnessia is damaged. It uses the usual folders and leaves the file as it is until you change the list. |
 | `duplicate-name`     | Two different skills share a name.                                                                                           |
+| `plugin-versions`    | A plugin is installed in several versions, so some of its skills are too. `plugin` has its `copies` and those `skills`.      |
 | `git-missing`        | Some skills are in a repository, but Git is not installed, is too old or does not work.                                      |
 | `git-failed`         | Git could not read a repository, or took more than 10 seconds.                                                               |
 
