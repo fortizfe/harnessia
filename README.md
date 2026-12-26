@@ -177,6 +177,8 @@ be the version that your team has. When you
 Below, each of your repositories is compared with each part of the base. It reads what APM
 wrote in `apm.lock.yaml`, without using the network or running APM.
 
+![The map of a sample team: one of three repositories follows the base, and the others have parts that are missing, out of date or changed by hand](docs/team.png)
+
 | State           | What it means                                                                                       |
 | --------------- | --------------------------------------------------------------------------------------------------- |
 | Up to date      | It is there as the base has it now, and its files are as APM left them.                             |
@@ -260,7 +262,7 @@ scope each origin ends up in. Select an origin, a scope or the band between them
 only those skills, and select it again to go back. You can also choose an agent, or search
 by name or summary. Open **Location** on a skill to see where it is installed.
 
-![The skills view: bands from the origin of nine sample skills to their scope, and a card for each skill](docs/panel.png)
+![The skills view: bands from the origin of six sample skills to their scope, and a card for each skill](docs/panel.png)
 
 ### Read a skill
 

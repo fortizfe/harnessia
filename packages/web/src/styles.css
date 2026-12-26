@@ -1393,6 +1393,10 @@ dialog select {
   background: var(--surface);
 }
 
+section > .toggle + .toggle {
+  margin-left: 0.75rem;
+}
+
 .map th .toggle {
   margin-top: 0.5rem;
 }

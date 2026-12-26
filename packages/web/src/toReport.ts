@@ -26,6 +26,12 @@ export interface TeamReport {
   }[];
 }
 
+/** Without a remote it is that of its folder, which in a home is the user. */
+const nameOf = (repository?: Repository) =>
+  /^(\/Users|\/home|[A-Z]:\\Users)[\\/][^\\/]+$/i.test(repository?.path ?? '')
+    ? 'Home folder'
+    : (repository?.name ?? '');
+
 /** Copies one by one the fields that can leave this computer: no paths, users or keys. */
 export function toReport(
   base: Base,
@@ -37,7 +43,7 @@ export function toReport(
   const own = byId.get(base.repository ?? '');
   const commit = own?.state?.commit;
   const projects = base.projects.map((project) => ({
-    name: byId.get(project.repository)?.name ?? '',
+    name: nameOf(byId.get(project.repository)),
     followsBase: followsBase(project),
     ...(project.problem && { problem: project.problem }),
     parts: project.parts.map(({ part, isMissing, outdated, modified, unknown }) => ({

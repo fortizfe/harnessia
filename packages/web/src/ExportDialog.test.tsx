@@ -21,7 +21,8 @@ const repositories = [
   repository('team', 'you/team'),
   repository('app', '<img src=x onerror=alert(1)>'),
   repository('same', 'you/same'),
-  repository('old', 'you/old'),
+  // Somebody keeps the whole home in Git, and its folder is the name of the user.
+  { ...repository('old', 'somebody'), path: '/Users/somebody' },
 ];
 const base = {
   path: '/Users/somebody/team',
@@ -151,7 +152,7 @@ it('has the same in both formats, and nothing of this computer', async () => {
         extras: 0,
       },
       {
-        name: 'you/old',
+        name: 'Home folder',
         followsBase: false,
         problem: 'It has no apm.lock.yaml.',
         parts: [],
