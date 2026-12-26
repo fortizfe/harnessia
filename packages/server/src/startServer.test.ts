@@ -48,6 +48,7 @@ afterEach(() => server.close());
 const folders = { add: vi.fn(), remove: vi.fn() };
 const updates = {
   plan: vi.fn<PlanUpdate>(),
+  toggle: vi.fn<(...args: string[]) => UpdateStep | undefined>(),
   run: vi.fn<(step: UpdateStep) => Promise<StepResult>>(),
 };
 
@@ -60,6 +61,9 @@ async function start(scan: () => Promise<ScanResult> = async () => result) {
   folders.add.mockReset().mockResolvedValue(undefined);
   folders.remove.mockReset().mockResolvedValue(undefined);
   updates.plan.mockReset();
+  updates.toggle
+    .mockReset()
+    .mockImplementation((...command) => ({ command, folder: '/app' }));
   updates.run.mockReset().mockResolvedValue({ ok: true, message: 'Done' });
   overrides.read.mockReset().mockResolvedValue(override);
   overrides.write.mockReset().mockResolvedValue(override);
@@ -379,7 +383,7 @@ describe('repositories', () => {
     path,
     skills: ['spare'],
     loaded: [],
-    harness: { instructions: [], servers: [], hooks: [] },
+    harness: { plugins: [], instructions: [], servers: [], hooks: [] },
   });
   const spare = (realPath: string) => ({
     id: 'spare',
@@ -686,6 +690,63 @@ describe('/api/repositories/<id>/skills/<id>/override', () => {
     await vi.waitFor(() => expect(overrides.write).toHaveBeenCalledTimes(2));
     expect((await put(change)).status).toBe(409);
     finish(override);
+    expect((await first).status).toBe(200);
+  });
+});
+
+describe('/api/repositories/<id>/plugins/<name>/<action>', () => {
+  const url = (name = 'p@m', action = 'disable') =>
+    `/api/repositories/app/plugins/${encodeURIComponent(name)}/${action}`;
+  const plugins = [{ name: 'p@m', state: 'on' }];
+  const scan = vi.fn(
+    async () =>
+      ({
+        ...result,
+        repositories: [{ id: 'app', path: '/app', harness: { plugins } }],
+      }) as unknown as ScanResult,
+  );
+  const step = { command: ['p@m', 'disable', '/app'], folder: '/app' };
+
+  it('gives the command, and runs that same one when it is confirmed', async () => {
+    await start(scan);
+    scan.mockClear();
+
+    expect(JSON.parse((await get(url())).body)).toEqual(step);
+    expect(updates.run).not.toHaveBeenCalled();
+
+    const reply = await get(url(), {}, 'POST');
+    expect(JSON.parse(reply.body)).toEqual({ ok: true, message: 'Done' });
+    expect(updates.run).toHaveBeenCalledExactlyOnceWith(step);
+    await get('/api/scan');
+    expect(scan).toHaveBeenCalledTimes(2);
+  });
+
+  it('runs nothing for what is not in the scan, nor without the key', async () => {
+    await start(scan);
+
+    for (const wrong of [url('other@m'), url('p@m', 'uninstall'), url('../p@m')])
+      expect((await get(wrong, {}, 'POST')).status, wrong).not.toBe(200);
+    const key = { 'x-harnessia-token': 'no' };
+    expect((await get(url(), key, 'POST')).status).toBe(401);
+    updates.toggle.mockReturnValue(undefined);
+    expect((await get(url(), {}, 'POST')).status).toBe(422);
+    expect(updates.run).not.toHaveBeenCalled();
+  });
+
+  it('runs one at a time', async () => {
+    await start(scan);
+    let finish = (_: StepResult) => {};
+    updates.run.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const first = get(url(), {}, 'POST');
+    await vi.waitFor(() => expect(updates.run).toHaveBeenCalled());
+
+    expect((await get(url(), {}, 'POST')).status).toBe(409);
+
+    finish({ ok: true, message: 'Done' });
     expect((await first).status).toBe(200);
   });
 });

@@ -232,6 +232,22 @@ describe('MCP servers and hooks', () => {
     expect((await read()).hooks).toHaveLength(1);
   });
 
+  it('lists the plugins that are installed for the repository, on or off', async () => {
+    await addPlugin('tools', {}, join(home, 'code', 'other'));
+    expect((await read()).plugins).toEqual([]);
+
+    await addPlugin('tools', {});
+    const file = join(config, 'settings.json');
+    expect((await read()).plugins).toEqual([
+      { name: 'tools@m', state: 'on', decidedBy: file },
+    ]);
+    const local = join(app, '.claude', 'settings.local.json');
+    await write(local, { enabledPlugins: { 'tools@m': false } });
+    expect((await read()).plugins).toEqual([
+      { name: 'tools@m', state: 'off', decidedBy: local },
+    ]);
+  });
+
   it('of a plugin only count where it is on and installed', async () => {
     const files = { '.mcp.json': { db: {} } };
     await addPlugin('tools', files, join(home, 'code', 'other'));

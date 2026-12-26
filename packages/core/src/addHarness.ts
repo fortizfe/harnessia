@@ -26,6 +26,7 @@ export async function addHarness(
         // Deleted while we look.
         if (size !== undefined) instructions.set(path, { path, size, agents: [id] });
       }
+      harness.plugins.push(...(found?.plugins ?? []));
       harness.servers.push(...(found?.servers ?? []));
       harness.hooks.push(...(found?.hooks ?? []));
       for (const warning of found?.warnings ?? [])

@@ -55,6 +55,8 @@ an organization manages are not taken into account. Harnessia does not read the 
 the other agents, so it only says that a skill is installed. The other list has the skills that the
 repository contains, even if no agent loads them.
 
+![What a sample repository has: a project skill and a plugin with their buttons, and the chart of tokens against uses](docs/harness.png)
+
 **What skills cost** estimates the tokens that the name and description of your skills add to
 every session of Claude Code in that repository. A skill that is off, or that only you can
 call, adds nothing. The chart puts them against how many times each one was used, and marks
@@ -107,7 +109,7 @@ settings you apply by folder with `includeIf`: if `git pull` works in a reposito
 honoured. If you use
 an `ssh` program other than OpenSSH, it may not work.
 
-## Turning a skill on or off
+## Turning a skill or a plugin on or off
 
 In **What each agent loads here**, each personal or project skill of Claude Code has a
 button to turn it off, or on again, in that repository. Your other projects do not change.
@@ -121,6 +123,11 @@ file, Harnessia gives you the line for `.gitignore`.
 It does not write if the file is damaged, if it changed since you reviewed it, or if it is a
 link that leads out of the repository. The skills of a plugin cannot be turned off one by
 one, and those synced from claude.ai are managed there.
+
+**Plugins** turns a whole plugin on or off in the repository, with its skills, hooks and MCP
+servers. Harnessia shows you the command of Claude Code, `claude plugin disable` or
+`enable` with `--scope local`, and runs it only when you confirm it. Then it looks again and
+tells you whether the plugin really changed.
 
 ## Skills
 
@@ -368,10 +375,10 @@ Problems never stop the scan. They are listed under `warnings`:
 ## What Harnessia never does
 
 - It never writes to your skills, repositories or agent settings, with two exceptions, each
-  only when you confirm it: it updates a plugin
-  [through Claude Code itself](#a-plugin-in-several-versions), and it
-  [turns a skill on or off](#turning-a-skill-on-or-off) in your own settings of one
-  repository. The only other file it writes is its own list of search folders.
+  only when you confirm it: it updates a plugin or
+  turns it on or off [through Claude Code itself](#a-plugin-in-several-versions), and it
+  [turns a skill on or off](#turning-a-skill-or-a-plugin-on-or-off) in your own settings of
+  one repository. The only other file it writes is its own list of search folders.
 - It never runs anything found in a skill, nor the hooks, MCP servers, filters or other
   commands that a repository or a plugin sets up. It never shows those commands either.
 - It never shows passwords or tokens kept in the address of a remote.

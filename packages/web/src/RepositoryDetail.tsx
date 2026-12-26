@@ -8,6 +8,7 @@ import { describeSkills } from './describeSkills';
 import { findReasons } from './findReasons';
 import { HarnessParts } from './HarnessParts';
 import { LoadedSkills } from './LoadedSkills';
+import { PluginStates } from './PluginStates';
 import { RepositoryFacts } from './RepositoryFacts';
 import { SkillCosts } from './SkillCosts';
 import { Timeline } from './Timeline';
@@ -109,6 +110,14 @@ export function RepositoryDetail(props: Props) {
             key={repository.id}
             repository={repository.id}
             agents={agents}
+            loaded={repository.loaded}
+            skills={allSkills}
+            onRescan={onRescan}
+          />
+          <PluginStates
+            key={`plugins ${repository.id}`}
+            repository={repository.id}
+            plugins={repository.harness.plugins}
             loaded={repository.loaded}
             skills={allSkills}
             onRescan={onRescan}

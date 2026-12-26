@@ -797,6 +797,55 @@ test('gives one warning for a plugin in two versions', async ({ page }) => {
   await rm(join(configDir, 'plugins'), { recursive: true });
 });
 
+test('turns a plugin on in one repository, and off again', async ({ page }) => {
+  test.skip(process.platform === 'win32', 'The fake Claude Code is a shell script');
+  await addPluginTwice();
+  const claude = join(configDir, 'bin', 'claude');
+  await writeFile(
+    claude,
+    `#!/bin/sh
+[ "$2" = enable ] && on=true || on=false
+echo "{\\"enabledPlugins\\":{\\"$3\\":$on}}" > .claude/settings.local.json
+echo '{"outcome":"ok","message":"Done"}'
+`,
+  );
+  await chmod(claude, 0o755);
+  await page.goto(url);
+  await row(page, 'you/skills').click();
+  const plugins = page.getByRole('region', { name: 'Plugins', exact: true });
+  await plugins.getByText('1 plugin, 0 on').click();
+
+  await plugins.getByRole('button', { name: 'Turn on tools@market' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText(
+    'claude plugin enable tools@market --scope local --json',
+  );
+  await expect(dialog).toContainText('Skills that turn on: tool-one, tool-two');
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.waitForFunction(() => document.getAnimations().length === 0);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations).toEqual([]);
+  }
+  await page.setViewportSize({ width: 360, height: 800 });
+  await expectToFit(page);
+  await dialog.getByRole('button', { name: 'Turn on' }).click();
+  await expect(dialog.getByRole('status')).toHaveText(
+    'tools@market is on in this repository',
+  );
+  await dialog.getByRole('button', { name: 'Turn it off again' }).click();
+  await dialog.getByRole('button', { name: 'Turn off' }).click();
+  await expect(dialog.getByRole('status')).toHaveText(
+    'tools@market is off in this repository',
+  );
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(plugins.getByRole('button', { name: /^Turn on/ })).toBeFocused();
+
+  await rm(join(configDir, 'repo', '.claude', 'settings.local.json'));
+  await rm(claude);
+  await rm(join(configDir, 'plugins'), { recursive: true });
+});
+
 test('updates a plugin once its commands are confirmed', async ({ page }) => {
   test.skip(process.platform === 'win32', 'The fake Claude Code is a shell script');
   await addPluginTwice();

@@ -11,7 +11,7 @@ const run = promisify(execFile);
 /** Longer than the 120 seconds Claude Code gives to refresh a marketplace. */
 const TIMEOUT = 150_000;
 
-/** Runs one of the commands of `planUpdate`. Never answers for the user. */
+/** Runs one of the commands of `planUpdate` or `planToggle`. Never answers for the user. */
 export async function runUpdate(
   { command, folder }: UpdateStep,
   timeout = TIMEOUT,

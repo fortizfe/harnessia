@@ -48,7 +48,13 @@ export interface Repository {
 }
 
 /** What shapes an agent in a repository besides its skills. Never holds a secret. */
+/** A plugin that is installed for a repository, whether it is on or not. */
+export interface PluginState extends LoadedState {
+  name: string;
+}
+
 export interface Harness {
+  plugins: PluginState[];
   instructions: Instruction[];
   servers: McpServer[];
   hooks: HookSet[];
@@ -290,6 +296,7 @@ export interface AgentAdapter {
   /** `instructions` are paths of files. Nothing it finds is run. */
   readHarness?(repository: string): Promise<{
     instructions: string[];
+    plugins?: PluginState[];
     servers?: McpServer[];
     hooks?: HookSet[];
     warnings?: Warning[];

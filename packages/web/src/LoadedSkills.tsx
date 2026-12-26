@@ -61,7 +61,7 @@ export function LoadedSkills(props: Props) {
             {scope === 'plugin' && (
               <p className="count">
                 The skills of a plugin cannot be turned off one by one, only the whole
-                plugin.
+                plugin, in “Plugins”.
               </p>
             )}
             {scope === 'synced' && (

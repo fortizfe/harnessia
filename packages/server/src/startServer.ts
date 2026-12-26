@@ -52,9 +52,14 @@ export async function startServer(options: {
     add: (path: string) => Promise<string | undefined>;
     remove: (path: string) => Promise<void>;
   };
-  /** How to update the plugins that are in several versions. */
+  /** How to update the plugins that are in several versions, and turn one on or off. */
   updates: {
     plan: PlanUpdate;
+    toggle: (
+      plugin: string,
+      action: 'enable' | 'disable',
+      repository: string,
+    ) => UpdateStep | undefined;
     run: (step: UpdateStep) => Promise<StepResult>;
   };
   /** Whether a skill is on for the user in one repository. */
@@ -103,6 +108,28 @@ export async function startServer(options: {
     };
     const json = (status: number, value: unknown) =>
       send(status, 'application/json', JSON.stringify(value));
+
+    /** Answers with what `work` gives. Only one change at a time, and the next scan is new. */
+    const reply = async (
+      isChange: boolean,
+      work: () => Promise<[status: number, value: unknown]>,
+    ) => {
+      if (isChange && changing) return json(409, { error: BUSY });
+      if (isChange) changing = true;
+      try {
+        return json(...(await work()));
+      } catch (error) {
+        console.error(error);
+        return json(500, { error: 'It failed. See the terminal for details.' });
+      } finally {
+        if (isChange) {
+          changing = false;
+          // What was scanned before no longer holds.
+          running = undefined;
+          last = undefined;
+        }
+      }
+    };
 
     if (!isLocal(request)) return json(403, { error: 'Forbidden' });
 
@@ -193,9 +220,7 @@ export async function startServer(options: {
         return json(405, { error: 'Method not allowed' });
       const body = method === 'PUT' ? await readBody(request) : undefined;
       if (method === 'PUT' && !body) return json(400, { error: 'Invalid request' });
-      if (body && changing) return json(409, { error: BUSY });
-      if (body) changing = true;
-      try {
+      return reply(body !== undefined, async () => {
         const { repositories, skills } = last ?? (await report());
         const repository = repositories.find(({ id }) => id === override[1]);
         const skill = skills.find(({ id }) => id === override[2]);
@@ -206,7 +231,7 @@ export async function startServer(options: {
             (one.scope === 'personal' || one.scope === 'project') &&
             (one.state || one.decidedBy),
         );
-        if (!repository || !skill || !isOwn) return json(404, { error: 'Not found' });
+        if (!repository || !skill || !isOwn) return [404, { error: 'Not found' }];
         const answer = body
           ? await options.overrides.write(
               repository.path,
@@ -215,18 +240,34 @@ export async function startServer(options: {
               body.seen,
             )
           : await options.overrides.read(repository.path, skill.name);
-        if ('problem' in answer) return json(422, { error: answer.problem });
-        return json(200, answer);
-      } catch (error) {
-        console.error(error);
-        return json(500, { error: 'It failed. See the terminal for details.' });
-      } finally {
-        if (body) {
-          changing = false;
-          running = undefined;
-          last = undefined;
-        }
-      }
+        if ('problem' in answer) return [422, { error: answer.problem }];
+        return [200, answer];
+      });
+    }
+
+    // GET gives the command and POST runs it. The name is only compared with the scan.
+    const toggle =
+      /^\/api\/repositories\/([^/]+)\/plugins\/([^/]+)\/(enable|disable)$/.exec(
+        request.url ?? '',
+      );
+    if (toggle) {
+      if (!hasToken(request, token)) return json(401, { error: 'Missing session key' });
+      const { method } = request;
+      if (method !== 'GET' && method !== 'POST')
+        return json(405, { error: 'Method not allowed' });
+      return reply(method === 'POST', async () => {
+        const { repositories } = last ?? (await report());
+        const repository = repositories.find(({ id }) => id === toggle[1]);
+        const plugin = repository?.harness.plugins.find(
+          ({ name }) => encodeURIComponent(name) === toggle[2],
+        );
+        if (!repository || !plugin) return [404, { error: 'Not found' }];
+        const action = toggle[3] === 'enable' ? 'enable' : 'disable';
+        const step = options.updates.toggle(plugin.name, action, repository.path);
+        if (!step)
+          return [422, { error: 'The name of this plugin cannot go in a command.' }];
+        return [200, method === 'POST' ? await options.updates.run(step) : step];
+      });
     }
 
     if (request.method !== 'GET') return json(405, { error: 'Method not allowed' });

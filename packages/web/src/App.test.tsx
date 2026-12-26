@@ -250,7 +250,7 @@ describe('App', () => {
             path: '/skills',
             skills: [],
             loaded: [],
-            harness: { instructions: [], servers: [], hooks: [] },
+            harness: { plugins: [], instructions: [], servers: [], hooks: [] },
           },
         ],
       }),
