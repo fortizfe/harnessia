@@ -1,4 +1,4 @@
-import type { Repository, Skill } from '@harnessia/core';
+import type { Agent, Repository, Skill } from '@harnessia/core';
 import { type RefObject, useLayoutEffect, useRef } from 'react';
 import { ActivityChart } from './ActivityChart';
 import { AttentionReasons } from './AttentionReasons';
@@ -18,6 +18,7 @@ interface Props {
   skills: Skill[];
   /** By id. */
   allSkills: Map<string, Skill>;
+  agents: Agent[];
   gitMissing: boolean;
   check?: Check;
   onCheck: (repository: Repository) => void;
@@ -26,8 +27,17 @@ interface Props {
 }
 
 export function RepositoryDetail(props: Props) {
-  const { repository, skills, allSkills, gitMissing, check, onCheck, title, scannedAt } =
-    props;
+  const {
+    repository,
+    skills,
+    allSkills,
+    agents,
+    gitMissing,
+    check,
+    onCheck,
+    title,
+    scannedAt,
+  } = props;
   const article = useRef<HTMLElement>(null);
   const id = repository?.id;
   const reasons = repository ? findReasons(repository, check) : [];
@@ -91,7 +101,7 @@ export function RepositoryDetail(props: Props) {
               )}
             </>
           )}
-          <LoadedSkills loaded={repository.loaded} skills={allSkills} />
+          <LoadedSkills agents={agents} loaded={repository.loaded} skills={allSkills} />
           <h4>
             {skills.length === 0
               ? 'No skills in this repository'

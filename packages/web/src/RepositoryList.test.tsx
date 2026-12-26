@@ -64,6 +64,7 @@ beforeEach(() => {
   answer = async () => result('up-to-date');
   report = {
     scannedAt: '2026-12-26T12:00:00.000Z',
+    agents: [],
     folders: [],
     warnings: [],
     skills: [],

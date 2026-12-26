@@ -350,6 +350,7 @@ nav:has(a:last-child[aria-current])::before {
 }
 
 .skills a,
+.loaded a,
 .card h3 a,
 .back {
   display: inline-flex;
@@ -599,6 +600,7 @@ dd {
   font-size: 0.75rem;
 }
 
+.loaded table,
 .activity details table {
   width: 100%;
   border-collapse: collapse;
@@ -614,6 +616,44 @@ dd {
 
 .activity details :is(th, td):last-child {
   text-align: right;
+}
+
+/* The names stay in view while the agents scroll. */
+.loaded {
+  overflow-x: auto;
+  overflow-wrap: normal;
+}
+
+.loaded :is(th, td) {
+  padding: 0.25rem 0.75rem 0.25rem 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.loaded td {
+  min-width: 6rem;
+  line-height: 2.75rem;
+  white-space: nowrap;
+}
+
+.loaded th:first-child {
+  position: sticky;
+  left: 0;
+  min-width: 9rem;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.loaded th .note {
+  font-weight: 400;
+}
+
+.agent {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
 }
 
 .flow {

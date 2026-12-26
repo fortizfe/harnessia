@@ -27,6 +27,7 @@ afterEach(() => rm(base, { recursive: true, force: true }));
 
 const adapter = (root = skills): AgentAdapter => ({
   id: 'test-agent',
+  name: 'Test agent',
   locate: async () => ({
     roots: [{ path: root, scope: 'personal', skip: ['synced'] }],
     warnings: [],
@@ -53,6 +54,47 @@ describe('scan', () => {
       ],
       origin: { kind: 'unknown' },
     });
+  });
+
+  it('reads once a folder that several agents share', async () => {
+    await skill(join(skills, 'a'));
+    await mkdir(join(skills, 'empty'));
+
+    const both = await scan([
+      { ...adapter(), id: 'one' },
+      {
+        id: 'two',
+        name: 'Two',
+        locate: async () => ({
+          roots: [{ path: skills, scope: 'personal' }],
+          warnings: [],
+          isConfigured: true,
+        }),
+      },
+    ]);
+
+    expect(both.skills[0]?.installations.map(({ agent }) => agent)).toEqual([
+      'one',
+      'two',
+    ]);
+    expect(both.warnings).toHaveLength(1);
+    expect(both.agents).toEqual([
+      { id: 'one', name: 'Test agent', isConfigured: false },
+      { id: 'two', name: 'Two', isConfigured: true },
+    ]);
+  });
+
+  it('gives the content of the skills that share a name', async () => {
+    await skill(join(skills, 'a'), '---\nname: x\n---\n1');
+    await skill(join(skills, 'b'), '---\nname: x\n---\n2');
+    await skill(join(skills, 'c'));
+
+    const contents = (await scan([adapter()])).skills.map(({ content }) => content);
+
+    // By name: `c` goes first.
+    expect(contents[0]).toBeUndefined();
+    expect(contents[1]).toMatch(/^[0-9a-f]{64}$/);
+    expect(contents[2]).not.toBe(contents[1]);
   });
 
   it('shows the link path and the real path of a linked skill', async () => {
@@ -93,7 +135,7 @@ describe('scan', () => {
 
   it('keeps different skills with the same name and relates them', async () => {
     const one = await skill(join(skills, 'one'), '---\nname: same\n---\n');
-    const two = await skill(join(skills, 'two'), '---\nname: same\n---\n');
+    const two = await skill(join(skills, 'two'), '---\nname: same\n---\nOther');
 
     const result = await scan([adapter()]);
 

@@ -41,6 +41,17 @@ it('gives one warning for a plugin in several versions', () => {
   ]);
 });
 
+it('says nothing of copies with the same content, nor of those of two agents', () => {
+  const copy = (path: string, content: string, agent = 'a') => ({
+    ...skill('x', path, { scope: 'personal', agent }),
+    content,
+  });
+
+  expect(kinds([copy('/1', 'same'), copy('/2', 'same')])).toEqual([]);
+  expect(kinds([copy('/1', 'one'), copy('/2', 'two', 'b')])).toEqual([]);
+  expect(kinds([copy('/1', 'one'), copy('/2', 'two')])).toEqual(['duplicate-name']);
+});
+
 it('gives every copy, also those that share a folder', () => {
   const [warning] = findRepeated([
     skill('a', '/1/a', plugin('p', '1', '/y'), plugin('p', '1', '/x')),

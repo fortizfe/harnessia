@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { LoadedSkill, Skill } from '@harnessia/core';
+import type { Agent, LoadedSkill, Skill } from '@harnessia/core';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it } from 'vitest';
@@ -15,16 +15,27 @@ const one = (skill: string, more: Partial<LoadedSkill> = {}): LoadedSkill => ({
   ...more,
 });
 
+const agents: Agent[] = [
+  { id: 'claude-code', name: 'Claude Code', isConfigured: true },
+  { id: 'codex', name: 'Codex', isConfigured: false },
+  { id: 'cursor', name: 'Cursor', isConfigured: false },
+];
+
+/** The part of an id before the dash is the name; the rest, its content. */
 function show(...loaded: LoadedSkill[]) {
   const skills = new Map(
-    loaded.map(({ skill }) => [skill, { id: skill, name: `the ${skill}` } as Skill]),
+    loaded.map(({ skill }) => {
+      const [name, content] = skill.split('-');
+      return [skill, { id: skill, name: `the ${name}`, content } as Skill];
+    }),
   );
-  render(<LoadedSkills loaded={loaded} skills={skills} />);
+  render(<LoadedSkills agents={agents} loaded={loaded} skills={skills} />);
 }
 
-const item = async (group: RegExp, name: string) => {
+const rows = async (group: RegExp) => {
   await userEvent.click(screen.getByText(group));
-  return screen.getByRole('link', { name }).closest('li')?.textContent;
+  const [, ...body] = screen.getAllByRole('row');
+  return body.map(({ textContent }) => textContent);
 };
 
 it('groups the skills by scope, with the total', async () => {
@@ -35,20 +46,49 @@ it('groups the skills by scope, with the total', async () => {
   );
 
   expect(screen.getByText(/^3 skills, 1 off\./)).toBeDefined();
-  expect(await item(/^Personal \(1\)/, 'the a')).toBe('the a');
-  expect(await item(/^This project \(1\)/, 'the b')).toContain('Only in packages/web');
-  const inPlugin = await item(/^Plugins \(1\)/, 'the c');
-  expect(inPlugin).toContain('tools@market');
-  expect(inPlugin).toContain('Off · /s');
+  expect(screen.getByText(/^Personal \(1\)/)).toBeDefined();
+  expect(screen.getByText(/^This project \(1\)/)).toBeDefined();
+  expect(screen.getByText(/^Plugins \(1\)/)).toBeDefined();
+  expect(screen.getByText('Only in packages/web')).toBeDefined();
+  expect(screen.getByText('tools@market')).toBeDefined();
+  expect(screen.getByText('Off · /s')).toBeDefined();
 });
 
 it.each([
-  ['name-only', 'Only its name'],
-  ['user-invocable-only', 'Only when you call it'],
-  [undefined, 'State not known'],
-] as const)('says in words when the state is %s', async (state, label) => {
-  show(one('a', { state }));
-  expect(await item(/^Personal/, 'the a')).toContain(label);
+  ['on', undefined, 'On'],
+  ['name-only', undefined, 'Only its name'],
+  ['user-invocable-only', undefined, 'Only when you call it'],
+  [undefined, '/s', 'State not known'],
+  [undefined, undefined, 'Installed'],
+] as const)(
+  'says in words when the state is %s (%s)',
+  async (state, decidedBy, label) => {
+    show(one('a', { state, decidedBy }));
+    await userEvent.click(screen.getByText(/^Personal/));
+    expect(screen.getByRole('cell').textContent).toBe(label);
+  },
+);
+
+it('gives a column to each agent that is set up or has skills here', async () => {
+  show(one('a'), one('b', { agent: 'codex', state: undefined }));
+
+  expect(await rows(/^Personal \(2\)/)).toEqual([
+    'the aOn–Not installed',
+    'the b–Not installedInstalled',
+  ]);
+  const headers = screen.getAllByRole('columnheader').map((h) => h.textContent);
+  expect(headers).toEqual(['Skill', 'Claude Code', 'Codex']);
+});
+
+it('puts copies in one row, unless they are different', async () => {
+  const codex = { agent: 'codex', state: undefined };
+  show(one('a-1'), one('a-1', codex), one('b-1'), one('b-2', codex));
+
+  expect(await rows(/^Personal \(3\)/)).toEqual([
+    'the aOnInstalled',
+    'the bAnother copy is differentOn–Not installed',
+    'the bAnother copy is different–Not installedInstalled',
+  ]);
 });
 
 it('counts once a skill installed twice', () => {

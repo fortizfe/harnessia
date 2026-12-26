@@ -50,6 +50,7 @@ beforeEach(() => {
       if (url === '/api/scan') {
         const report: ScanReport = {
           scannedAt: '2026-12-26T12:00:00.000Z',
+          agents: [],
           folders: [],
           warnings,
           skills: [],

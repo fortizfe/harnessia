@@ -31,7 +31,9 @@ async function loadedIn(
   repositories = [app, other],
 ) {
   const located = { roots, repositories, warnings: [] };
-  const result = await scan([{ id: 'test', locate: async () => located, readStates }]);
+  const result = await scan([
+    { id: 'test', name: 'Agent', locate: async () => located, readStates },
+  ]);
   const names = new Map(result.skills.map(({ id, name }) => [id, name]));
   const loaded = result.repositories
     .find((repository) => repository.path === path)

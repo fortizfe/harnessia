@@ -114,7 +114,7 @@ describe('harnessia', () => {
 
   it('ends quietly when the reader closes the pipe early', async () => {
     const child = spawn(process.execPath, [command, '--json'], {
-      env: { ...process.env, CLAUDE_CONFIG_DIR: configDir },
+      env: { ...process.env, ...ownHome() },
     });
     child.stdout.destroy();
     let stderr = '';

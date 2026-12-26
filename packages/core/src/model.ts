@@ -1,10 +1,20 @@
 export interface ScanResult {
+  /** Every agent that Harnessia knows. */
+  agents: Agent[];
   skills: Skill[];
   warnings: Warning[];
   folders: SearchFolder[];
   repositories: Repository[];
   /** Skills that a repository tracks and that are not installed. */
   availableSkills: Skill[];
+}
+
+export interface Agent {
+  id: string;
+  /** As its users call it. */
+  name: string;
+  /** It is set up on this machine. */
+  isConfigured: boolean;
 }
 
 /** Where projects are looked for. */
@@ -102,6 +112,8 @@ export interface Skill {
   origin: Origin;
   /** Missing only when the folder cannot be read. */
   version?: Version;
+  /** Hash of its files, when another skill has the same name. */
+  content?: string;
 }
 
 /** The content of a SKILL.md, as the API serves it. Untrusted. */
@@ -198,12 +210,16 @@ export type WarningKind =
 
 export interface AgentAdapter {
   id: string;
+  /** As its users call it. */
+  name: string;
   /** `folders` are the ones to look for projects in. */
   locate(folders: string[]): Promise<{
     roots: SkillRoot[];
     warnings: Warning[];
     /** Git repositories met while looking. */
     repositories?: string[];
+    /** The agent is set up on this machine. */
+    isConfigured?: boolean;
   }>;
   /** What the settings that apply in a repository say about each skill. */
   readStates?(repository: string): Promise<{

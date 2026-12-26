@@ -13,6 +13,7 @@ const installation = (path: string) => ({
 
 const report: ScanReport = {
   scannedAt: '2026-01-01T10:00:00.000Z',
+  agents: [],
   folders: [],
   repositories: [],
   availableSkills: [],
@@ -324,6 +325,38 @@ describe('App', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(names()).toEqual(['alpha', 'beta', 'gamma']);
     expect(document.activeElement).toBe(searchBox());
+  });
+
+  it('filters by agent, along with the rest', async () => {
+    const [alpha, beta] = report.skills as [Skill, Skill];
+    const codex = { ...installation('/a'), agent: 'codex' };
+    const agent = (id: string, name: string) => ({ id, name, isConfigured: true });
+    serve(async () =>
+      ok({
+        ...report,
+        agents: [
+          agent(installation('/a').agent, 'Claude Code'),
+          agent('codex', 'Codex'),
+          agent('cursor', 'Cursor'),
+        ],
+        skills: [{ ...alpha, installations: [installation('/a'), codex] }, beta],
+      }),
+    );
+    render(<App />);
+    await loaded();
+    // One folder that two agents read.
+    const card = screen.getByRole('link', { name: 'alpha' }).closest('li');
+    expect(card?.textContent).toContain('1 installation');
+    const agents = screen.getByRole('combobox', { name: 'Agent' });
+    // Cursor has none.
+    expect(agents.textContent).toBe('AnyClaude CodeCodex');
+
+    await userEvent.selectOptions(agents, 'Codex');
+    expect(names()).toEqual(['alpha']);
+    await userEvent.type(searchBox(), 'beta');
+    expect(names()).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(names()).toEqual(['alpha', 'beta']);
   });
 
   describe('search folders', () => {

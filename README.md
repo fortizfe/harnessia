@@ -44,12 +44,16 @@ found updates, could not reach the remote or failed. **Needs attention** leaves 
 in the list. Select one to see each reason, what you can do about it and the files that
 changed: the first 100, with a new folder as a single change.
 
-**What Claude Code loads here** lists the skills that Claude Code has when it works in that
-repository: yours, those of the project, of your plugins and synced ones. It says which are
-off, and which file decides it: `.claude/settings.local.json`, `.claude/settings.json` or
+**What each agent loads here** says which skills each agent has when it works in that
+repository: yours, those of the project, of your plugins and synced ones. There is a column
+for each agent that is set up on your machine or has skills in the project. Two skills with
+the same name and different content have a row each, and say so.
+
+For Claude Code it says which are off, and which file decides it: `.claude/settings.local.json`, `.claude/settings.json` or
 your own `settings.json`, in that order. A skill in a subfolder says which one. Settings that
-an organization manages are not taken into account. The other list has the skills that the
-repository contains, even if Claude Code does not load them.
+an organization manages are not taken into account. Harnessia does not read the settings of
+the other agents, so it only says that a skill is installed. The other list has the skills that the
+repository contains, even if no agent loads them.
 
 **Last commit** places each repository by how long ago it was committed to. Select one of
 its four periods to see only the repositories in it, or a dot to open its repository. The
@@ -86,8 +90,8 @@ an `ssh` program other than OpenSSH, it may not work.
 
 Open **Skills** to see how many of your skills come from your repositories, and which
 scope each origin ends up in. Select an origin, a scope or the band between them to see
-only those skills, and select it again to go back. You can also search by name or
-summary. Open **Location** on a skill to see where it is installed.
+only those skills, and select it again to go back. You can also choose an agent, or search
+by name or summary. Open **Location** on a skill to see where it is installed.
 
 ![The skills view: bands from the origin of nine sample skills to their scope, and a card for each skill](docs/panel.png)
 
@@ -116,6 +120,19 @@ A skill is content you may not have written, so Harnessia only shows it:
 | Synced   | Skills and plugins that Claude Code downloads from claude.ai                                              |
 
 If you set `CLAUDE_CONFIG_DIR`, Harnessia uses that folder instead of `~/.claude`.
+
+That is for Claude Code. Harnessia also finds the skills of these agents, in the folders
+that their documentation gives:
+
+| Agent          | Personal                                                             | Project                                                                  |
+| -------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Codex          | `~/.agents/skills`                                                   | `.agents/skills`                                                         |
+| GitHub Copilot | `~/.copilot/skills` (or `$COPILOT_HOME/skills`), `~/.agents/skills`  | `.github/skills`, `.agents/skills`, `.claude/skills`                     |
+| Gemini CLI     | `~/.gemini/skills`, `~/.agents/skills`                               | `.gemini/skills`, `.agents/skills`                                       |
+| Cursor         | `~/.agents/skills` and those in `~/.cursor`, `~/.claude`, `~/.codex` | `.agents/skills`, `.cursor/skills`, `.claude/skills` and `.codex/skills` |
+
+Personal skills only count if the agent has its own folder, such as `~/.codex`. Skills that
+come with an agent or with its plugins and extensions are left out.
 
 ### Search folders
 
@@ -254,10 +271,14 @@ list of 52 numbers: the commits of the current branch in each of the last 52 wee
 first. It is missing when there are no commits, in a shallow clone, or when Git could not
 count them. `--json` never uses the network.
 
+`agents` has the agents that Harnessia knows, and `isConfigured` says if they are set up on
+your machine. `content` is a hash of the files of a skill, when another one has its name.
+
 `loaded` has the skills that an agent loads in a repository, once for each installation, with
 the `plugin` or `folder` they belong to. `state` is `on`, `name-only` (without its
 description), `user-invocable-only` (only when you call it) or `off`, and `decidedBy` is the
-settings file that says so. There is no `state` when that file cannot be read.
+settings file that says so. There is no `state` when that file cannot be read, nor for
+agents other than Claude Code.
 
 Problems never stop the scan. They are listed under `warnings`:
 
