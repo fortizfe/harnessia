@@ -27,7 +27,7 @@ browser. If the browser does not open, copy the whole address into it: the part 
 `#` is the access key for this session. Press Ctrl+C in the
 terminal to stop.
 
-The panel opens on your repositories. In both views, **Search folders** says where
+The panel opens on your repositories. In every view, **Search folders** says where
 Harnessia looks for projects and **Warnings** what it could not read. Press **Refresh**,
 or come back to the tab, to scan again.
 
@@ -151,6 +151,25 @@ runs those commands in your repository. Nothing that is there is replaced, Harne
 uses `--force`, and it does not approve for you what APM blocks or skips: open **What APM
 says** to see it. Nothing is committed either. If something fails, you see what was written
 and you can try again.
+
+## The base of your team
+
+In **Team** you choose the repository with the harness that your team has agreed on. It is
+one that you have cloned, with a remote and an `apm.yml`. Harnessia remembers it in
+[its own configuration](#search-folders) and changes no repository.
+
+To prepare one, run `apm init` in a new repository, add what you want to share and push it:
+
+- Your own skills, in `skills/<name>/SKILL.md`. If there are none there, those in
+  `.apm/skills/` count.
+- Skills, plugins and other packages of other repositories, in `dependencies.apm`. Commit the
+  `apm.lock.yaml` too: it fixes their versions and says what each one is.
+- MCP servers, in `dependencies.mcp`. Never write a secret in them: use `${VARIABLE}`.
+
+Harnessia shows what the base offers and its commit, without using the network. It warns you
+if it has something that is not pushed, or if **Check** finds something new: then it may not
+be the version that your team has. When you
+[start a project](#starting-a-project-from-another), the base is the first in the list.
 
 ## Skills
 

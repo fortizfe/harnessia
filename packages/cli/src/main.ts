@@ -4,13 +4,15 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   adapters,
+  addBase,
+  chooseBase,
   overrides,
   planToggle,
   planUpdate,
   runUpdate,
   starter,
 } from '@harnessia/adapters';
-import { createSearchFolders, scan } from '@harnessia/core';
+import { createSearchFolders, createSettings, scan } from '@harnessia/core';
 import { startServer } from '@harnessia/server';
 import { openBrowser } from './openBrowser';
 
@@ -33,12 +35,12 @@ const configDir =
   process.platform === 'win32'
     ? process.env.APPDATA || join(home, 'AppData', 'Roaming')
     : join(home, '.config');
-const folders = createSearchFolders({
-  home,
-  current: process.cwd(),
-  file: join(configDir, 'harnessia', 'config.json'),
-});
-const scanAll = async () => scan(adapters, await folders.list());
+const settings = createSettings(join(configDir, 'harnessia', 'config.json'));
+const folders = createSearchFolders({ home, current: process.cwd(), settings });
+const scanAll = async () => {
+  const result = await scan(adapters, await folders.list());
+  return addBase(result, (await settings.read()).saved.base);
+};
 
 const mode = readMode();
 if (mode === 'json') {
@@ -47,6 +49,7 @@ if (mode === 'json') {
   const { url } = await startServer({
     scan: scanAll,
     folders,
+    chooseBase: (repository) => chooseBase(settings, repository),
     overrides,
     starter,
     updates: { plan: planUpdate, toggle: planToggle, run: runUpdate },

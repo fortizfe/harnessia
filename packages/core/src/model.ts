@@ -7,6 +7,21 @@ export interface ScanResult {
   repositories: Repository[];
   /** Skills that a repository tracks and that are not installed. */
   availableSkills: Skill[];
+  /** The one that the user has chosen, if any. */
+  base?: Base;
+}
+
+/** The repository with the harness that a team has agreed on. */
+export interface Base {
+  path: string;
+  /** Its id. Missing when the scan does not find it. */
+  repository?: string;
+  /** Why it cannot be used. */
+  problem?: string;
+  /** Why the rest of the team may not have what is here. */
+  unpublished?: string;
+  /** What it offers. */
+  parts: StartPart[];
 }
 
 export interface Agent {
@@ -47,7 +62,6 @@ export interface Repository {
   harness: Harness;
 }
 
-/** What shapes an agent in a repository besides its skills. Never holds a secret. */
 /** A plugin that is installed for a repository, whether it is on or not. */
 export interface PluginState extends LoadedState {
   name: string;
@@ -56,7 +70,8 @@ export interface PluginState extends LoadedState {
 /** Something of a repository that another one can start with. */
 export interface StartPart {
   id: string;
-  kind: 'skill' | 'plugin' | 'server';
+  /** `package` when what it brings is not written down. */
+  kind: 'skill' | 'plugin' | 'package' | 'server';
   name: string;
   /** Why it cannot be taken. */
   reason?: string;
@@ -72,6 +87,7 @@ export interface StartPlan {
   output: string;
 }
 
+/** What shapes an agent in a repository besides its skills. Never holds a secret. */
 export interface Harness {
   /** It has an `apm.yml`, which says what its agents need. */
   isStarted: boolean;
@@ -107,7 +123,6 @@ export interface HookSet {
   plugin?: string;
 }
 
-/** A skill that an agent loads in a repository, once for each installation. */
 /** The entry of a skill in the settings that are only of the user and of a repository. */
 export interface Override {
   file: string;
@@ -119,6 +134,7 @@ export interface Override {
   toIgnore?: string;
 }
 
+/** A skill that an agent loads in a repository, once for each installation. */
 export interface LoadedSkill extends LoadedState {
   /** Id of the skill. */
   skill: string;

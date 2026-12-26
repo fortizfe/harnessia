@@ -302,6 +302,7 @@ test('works with the keyboard, showing the focus', async ({ page }) => {
   for (const control of [
     page.getByRole('link', { name: 'Repositories' }),
     page.getByRole('link', { name: 'Skills', exact: true }),
+    page.getByRole('link', { name: 'Team' }),
     page.getByRole('button', { name: 'Refresh' }),
     page.locator('.folders summary'),
     page.locator('.warnings summary'),
@@ -834,6 +835,52 @@ esac
   await writeFile(file, before);
   await rm(join(repo, 'apm.yml'));
   await rm(apm);
+});
+
+test('chooses the base of the team and starts from it', async ({ page }) => {
+  const root = join(configDir, 'repo');
+  await writeFile(
+    join(root, 'apm.yml'),
+    'name: base\ndependencies:\n  apm: [you/tools/lint#v1]\n',
+  );
+  await page.goto(url);
+  await page.getByRole('link', { name: 'Team' }).click();
+  await page.getByLabel('Choose a repository').selectOption('you/skills');
+  await page.getByRole('button', { name: 'Use as team base' }).click();
+  await expect(page.getByRole('status', { name: 'Team base' })).toHaveText(
+    'Team base saved',
+  );
+  const panel = page.getByRole('region', { name: 'you/skills' });
+  await expect(panel).toContainText('Other packages (1)');
+  await expect(panel).toContainText('not committed');
+  await page.screenshot({});
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.waitForFunction(() => document.getAnimations().length === 0);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations).toEqual([]);
+  }
+
+  // It is remembered.
+  await page.reload();
+  await expect(panel).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 800 });
+  await expectToFit(page);
+  await page.screenshot({});
+  await page.getByRole('link', { name: 'Repositories' }).click();
+  await row(page, 'you/checked').click();
+  await page.getByRole('button', { name: 'Start from another repository' }).click();
+  await expect(page.getByLabel('Take from').getByRole('option').nth(1)).toHaveText(
+    'you/skills (team base)',
+  );
+  await page.keyboard.press('Escape');
+
+  // The open repository covers the rest on a narrow screen.
+  await page.locator('.back:visible').click();
+  await page.getByRole('link', { name: 'Team' }).click();
+  await page.getByRole('button', { name: 'Stop using a base' }).click();
+  await expect(panel).toBeHidden();
+  await rm(join(root, 'apm.yml'));
 });
 
 test('gives one warning for a plugin in two versions', async ({ page }) => {

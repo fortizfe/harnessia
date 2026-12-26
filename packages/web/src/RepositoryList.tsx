@@ -11,17 +11,18 @@ import { RepositoryRow } from './RepositoryRow';
 import { StatusLegend } from './StatusLegend';
 import { sum } from './sum';
 import { Timeline } from './Timeline';
-import { useChecks } from './useChecks';
+import type { Checks } from './useChecks';
 
 interface Props {
   report: ScanReport;
+  checks: Checks;
   /** Id of the repository the address asks for. */
   open?: string;
   onRescan: () => Promise<void>;
 }
 
-export function RepositoryList({ report, open, onRescan }: Props) {
-  const { checkOf, check, checkAll, checkingAll, announcement } = useChecks();
+export function RepositoryList({ report, checks, open, onRescan }: Props) {
+  const { checkOf, check, checkAll, checkingAll, announcement } = checks;
   const [onlyAttention, setOnlyAttention] = useState(false);
   const [zone, setZone] = useState<number>();
   const [mostActive, setMostActive] = useState(false);
@@ -184,6 +185,7 @@ export function RepositoryList({ report, open, onRescan }: Props) {
               allSkills={skills}
               agents={report.agents}
               repositories={byDate}
+              base={report.base?.repository}
               gitMissing={Boolean(gitProblem)}
               check={current && checkOf(current)}
               onCheck={check}

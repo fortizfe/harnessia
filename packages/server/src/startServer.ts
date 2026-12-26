@@ -6,6 +6,7 @@ import { extname, join, relative, sep } from 'node:path';
 import {
   checkRemote,
   type Override,
+  type Repository,
   readSkillDocument,
   type ScanReport,
   type ScanResult,
@@ -53,6 +54,8 @@ export async function startServer(options: {
     add: (path: string) => Promise<string | undefined>;
     remove: (path: string) => Promise<void>;
   };
+  /** Remembers the base of the team, or none. Gives the reason when it refuses it. */
+  chooseBase: (repository?: Repository) => Promise<string | undefined>;
   /** How to update the plugins that are in several versions, and turn one on or off. */
   updates: {
     plan: PlanUpdate;
@@ -282,6 +285,22 @@ export async function startServer(options: {
       });
     }
 
+    // The id of the base of the team, or null for none. It only changes our own file.
+    if (request.url === '/api/base') {
+      if (!hasToken(request, token)) return json(401, { error: 'Missing session key' });
+      if (request.method !== 'PUT') return json(405, { error: 'Method not allowed' });
+      const id = (await readBody(request))?.repository;
+      if (id !== null && typeof id !== 'string')
+        return json(400, { error: 'Invalid request' });
+      return reply(true, async () => {
+        const { repositories } = last ?? (await report());
+        const repository = repositories.find((one) => one.id === id);
+        if (id !== null && !repository) return [404, { error: 'Not found' }];
+        const problem = await options.chooseBase(repository);
+        return problem ? [422, { error: problem }] : [200, {}];
+      });
+    }
+
     // GET lists what one repository can take from another, and POST rehearses it.
     const start = /^\/api\/repositories\/([^/]+)\/start\/([^/]+)$/.exec(
       request.url ?? '',
@@ -294,7 +313,7 @@ export async function startServer(options: {
       const body = method === 'POST' ? await readBody(request) : undefined;
       if (method === 'POST' && !body) return json(400, { error: 'Invalid request' });
       return reply(false, async () => {
-        const { repositories, skills } = last ?? (await report());
+        const { repositories, skills, base } = last ?? (await report());
         const target = repositories.find(({ id }) => id === start[1]);
         const source = repositories.find(({ id }) => id === start[2]);
         if (!target || !source || target === source) return [404, { error: 'Not found' }];
@@ -302,9 +321,10 @@ export async function startServer(options: {
           return [422, { error: 'This repository already has an apm.yml.' }];
         const problem = await options.starter.findProblem();
         if (problem) return [422, { error: problem }];
-        if (!body) return [200, await options.starter.list(source, target, skills)];
+        const from = [source, target, skills, base?.repository === source.id] as const;
+        if (!body) return [200, await options.starter.list(...from)];
         const { parts, agents } = body;
-        const plan = await starts.prepare(source, target, skills, { parts, agents });
+        const plan = await starts.prepare(...from, { parts, agents });
         if ('problem' in plan) return [422, { error: plan.problem, output: plan.output }];
         return [200, plan];
       });

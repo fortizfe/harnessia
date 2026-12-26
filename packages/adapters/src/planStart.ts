@@ -1,5 +1,5 @@
 import type { UpdateStep } from '@harnessia/core';
-import type { Part } from './listParts';
+import type { Part } from './Part';
 
 /** How APM calls the agents of Harnessia. */
 const TARGETS: Record<string, string> = {

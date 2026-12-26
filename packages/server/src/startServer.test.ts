@@ -71,6 +71,8 @@ const starter = {
   run: vi.fn<(...args: unknown[]) => Promise<StepResult>>(),
 };
 
+const chooseBase = vi.fn<(repository?: unknown) => Promise<string | undefined>>();
+
 async function start(scan: () => Promise<ScanResult> = async () => result) {
   folders.add.mockReset().mockResolvedValue(undefined);
   folders.remove.mockReset().mockResolvedValue(undefined);
@@ -85,7 +87,15 @@ async function start(scan: () => Promise<ScanResult> = async () => result) {
   updates.run.mockReset().mockResolvedValue({ ok: true, message: 'Done' });
   overrides.read.mockReset().mockResolvedValue(override);
   overrides.write.mockReset().mockResolvedValue(override);
-  server = await startServer({ scan, folders, updates, overrides, starter, assetsDir });
+  server = await startServer({
+    scan,
+    folders,
+    updates,
+    overrides,
+    starter,
+    chooseBase,
+    assetsDir,
+  });
   return server;
 }
 
@@ -791,7 +801,7 @@ describe('starting a repository', () => {
     ]);
     const old = JSON.parse((await rehearse()).body);
     const { id } = JSON.parse((await rehearse()).body);
-    expect(starter.rehearse).toHaveBeenCalledWith(model, app, [], {
+    expect(starter.rehearse).toHaveBeenCalledWith(model, app, [], false, {
       parts: ['a'],
       agents: ['codex'],
     });
@@ -887,5 +897,63 @@ describe('starting a repository', () => {
     const reply = await get(url);
     expect(reply.status).toBe(422);
     expect(JSON.parse(reply.body).error).toBe('APM is not installed');
+  });
+});
+
+describe('the base of the team', () => {
+  const [app, model] = ['app', 'model'].map((id) => ({ id, path: `/${id}` }));
+  const scan = vi.fn(
+    async () =>
+      ({
+        ...result,
+        repositories: [app, model],
+        base: { path: '/model', repository: 'model', parts: [] },
+      }) as unknown as ScanResult,
+  );
+  const put = (body: string, headers = {}) =>
+    get(
+      '/api/base',
+      { 'content-type': 'application/json', 'content-length': body.length, ...headers },
+      'PUT',
+      body,
+    );
+
+  it('is chosen by id, changed and removed', async () => {
+    chooseBase.mockReset().mockResolvedValue(undefined);
+    await start(scan);
+
+    expect((await put('{"repository":"model"}')).status).toBe(200);
+    expect(chooseBase).toHaveBeenLastCalledWith(model);
+    expect((await put('{"repository":null}')).status).toBe(200);
+    expect(chooseBase).toHaveBeenLastCalledWith(undefined);
+    // Each one is a new scan.
+    scan.mockClear();
+    await get('/api/scan');
+    expect(scan).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses the rest', async () => {
+    chooseBase.mockReset().mockResolvedValue('It has no apm.yml.');
+    await start(scan);
+
+    const reply = await put('{"repository":"app"}');
+    expect(reply.status).toBe(422);
+    expect(JSON.parse(reply.body).error).toBe('It has no apm.yml.');
+    chooseBase.mockClear();
+    expect((await put('{"repository":"/etc"}')).status).toBe(404);
+    expect((await put('{}')).status).toBe(400);
+    const key = { 'x-harnessia-token': 'no' };
+    expect((await put('{"repository":null}', key)).status).toBe(401);
+    expect(chooseBase).not.toHaveBeenCalled();
+  });
+
+  it('offers what its apm.yml says when it is the source', async () => {
+    await start(scan);
+    starter.list.mockClear();
+
+    await get('/api/repositories/app/start/model');
+    expect(starter.list).toHaveBeenLastCalledWith(model, app, [], true);
+    await get('/api/repositories/model/start/app');
+    expect(starter.list).toHaveBeenLastCalledWith(app, model, [], false);
   });
 });

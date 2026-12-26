@@ -13,6 +13,12 @@ export function ViewNav({ view }: { view: string }) {
       >
         Skills
       </a>
+      <a
+        href={`#${sessionKey()}/team`}
+        aria-current={view === 'team' ? 'page' : undefined}
+      >
+        Team
+      </a>
     </nav>
   );
 }

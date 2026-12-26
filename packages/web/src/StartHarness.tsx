@@ -6,14 +6,24 @@ interface Props {
   repository: Repository;
   /** All of them, to choose the one to start from. */
   repositories: Repository[];
+  /** Id of the base of the team, which goes first. */
+  base?: string;
   agents: Agent[];
   onRescan: () => Promise<void>;
 }
 
 /** Offers to give a repository what works in another one. */
-export function StartHarness({ repository, repositories, agents, onRescan }: Props) {
+export function StartHarness({
+  repository,
+  repositories,
+  base,
+  agents,
+  onRescan,
+}: Props) {
   const [isOpen, setIsOpen] = useState(false);
-  const others = repositories.filter(({ id }) => id !== repository.id);
+  const others = repositories
+    .filter(({ id }) => id !== repository.id)
+    .sort((a, b) => Number(b.id === base) - Number(a.id === base));
 
   function close() {
     setIsOpen(false);
@@ -39,6 +49,7 @@ export function StartHarness({ repository, repositories, agents, onRescan }: Pro
         <StartDialog
           repository={repository}
           others={others}
+          base={base}
           agents={agents}
           onRescan={onRescan}
           onClose={close}

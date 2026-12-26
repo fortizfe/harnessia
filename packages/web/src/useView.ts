@@ -4,7 +4,7 @@ const read = () => window.location.hash.split('/').slice(1).join('/');
 
 /**
  * What the address asks for: an empty string for the repositories, `repo/<id>` with one of
- * them open, `skills`, or the id of a skill. `onLeave` runs while the view being left is
+ * them open, `skills`, `team`, or the id of a skill. `onLeave` runs while the view being left is
  * still on screen.
  */
 export function useView(onLeave: (from: string) => void) {
