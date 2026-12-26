@@ -1393,6 +1393,10 @@ dialog select {
   background: var(--surface);
 }
 
+.map th .toggle {
+  margin-top: 0.5rem;
+}
+
 .map tbody th > a {
   display: flex;
   align-items: center;

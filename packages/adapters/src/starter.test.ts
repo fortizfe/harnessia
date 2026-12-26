@@ -231,6 +231,7 @@ esac
     const plan = await starter.rehearse(source(), target(), skills(), false, chosen);
     if ('problem' in plan) throw new Error(plan.problem);
     const folder = join(base, 'app');
+    const before = await starter.stamp(source(), target(), plan);
 
     expect(await starter.isStarted(folder)).toBe(false);
     const [first] = plan.steps;
@@ -240,9 +241,10 @@ esac
     });
 
     expect(await starter.isStarted(folder)).toBe(true);
-    expect(await starter.findWritten(plan, folder)).toEqual([
-      '.claude/skills/known/SKILL.md',
-      'apm.yml',
-    ]);
+    const after = await starter.stamp(source(), target(), plan);
+    const changed = Object.keys(after.files).filter(
+      (path) => after.files[path] !== before.files[path],
+    );
+    expect(changed.sort()).toEqual(['.claude/skills/known/SKILL.md', 'apm.yml']);
   });
 });

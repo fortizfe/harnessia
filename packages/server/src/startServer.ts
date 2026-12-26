@@ -342,7 +342,36 @@ export async function startServer(options: {
         const from = [source, target, skills, base?.repository === source.id] as const;
         if (!body) return [200, await options.starter.list(...from)];
         const { parts, agents } = body;
-        const plan = await starts.prepare(...from, { parts, agents });
+        const plan = await starts.prepare(
+          source,
+          target,
+          await options.starter.rehearse(...from, { parts, agents }),
+        );
+        if ('problem' in plan) return [422, { error: plan.problem, output: plan.output }];
+        return [200, plan];
+      });
+    }
+
+    // Rehearses how to bring a repository closer to the base.
+    const renewal = /^\/api\/base\/projects\/([^/]+)\/update$/.exec(request.url ?? '');
+    if (renewal) {
+      if (!hasToken(request, token)) return json(401, { error: 'Missing session key' });
+      if (request.method !== 'POST') return json(405, { error: 'Method not allowed' });
+      const parts = (await readBody(request))?.parts;
+      if (!Array.isArray(parts)) return json(400, { error: 'Invalid request' });
+      return reply(false, async () => {
+        const { repositories, base } = last ?? (await report());
+        const source = repositories.find(({ id }) => id === base?.repository);
+        const isCompared = base?.projects.some((one) => one.repository === renewal[1]);
+        const target = repositories.find(({ id }) => id === renewal[1]);
+        if (!source || !target || !isCompared) return [404, { error: 'Not found' }];
+        const problem = await options.starter.findProblem();
+        if (problem) return [422, { error: problem }];
+        const plan = await starts.prepare(
+          source,
+          target,
+          await options.starter.rehearseUpdate(source, target, parts),
+        );
         if ('problem' in plan) return [422, { error: plan.problem, output: plan.output }];
         return [200, plan];
       });

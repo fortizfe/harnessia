@@ -4,23 +4,30 @@ import { comparePart, findLocked, type History } from './comparePart';
 import { findModified } from './findModified';
 import { hashPlugin } from './hashPlugin';
 import { isInside } from './isInside';
+import { listUpdates } from './listUpdates';
 import type { Part } from './Part';
 import { packageKey } from './packageKey';
 import { readConfig } from './readConfig';
 import { asFields } from './readJson';
 import { readLock } from './readLock';
 
-/** Compares repositories with what a base offers, without the network nor APM. */
-export function createComparison(base: Repository, all: Part[]) {
+/**
+ * Compares repositories with what a base offers, without the network nor APM. Its updates
+ * have what only the server needs: see `toStartPart`.
+ */
+export function createComparison(base: Repository, all: Part[], whole: Part) {
   // The rest is in a form that is not known, as the base itself says.
   const parts = all.filter(({ place, kind }) => kind === 'server' || place);
   const histories = new Map<string, Promise<History>>();
   const keyOf = (part: Part, commit: string) => `${commit} ${part.id}`;
 
-  return async function compareProject({ id, path }: Repository): Promise<BaseProject> {
+  return async function compareProject({
+    id,
+    path,
+  }: Repository): Promise<BaseProject & { updates: Part[] }> {
     const lock = await readLock(path);
     if ('problem' in lock)
-      return { repository: id, problem: lock.problem, parts: [], extras: 0 };
+      return { repository: id, problem: lock.problem, parts: [], updates: [], extras: 0 };
 
     const files: [string, string][] = [];
     const modified = new Set<string>();
@@ -52,8 +59,10 @@ export function createComparison(base: Repository, all: Part[]) {
       servers: asFields(fields.mcpServers),
       historyOf: (part: Part, commit: string) => known.get(keyOf(part, commit)),
     };
+    const states = parts.map((part) => comparePart(part, lock, facts));
+    const baseKey = packageKey(base.url ?? '');
     const ofBase = new Set([
-      packageKey(base.url ?? ''),
+      baseKey,
       ...parts.map(({ place, name }) =>
         place ? packageKey(place.url, place.path) : name,
       ),
@@ -61,7 +70,13 @@ export function createComparison(base: Repository, all: Part[]) {
     const direct = lock.packages.flatMap((one) => (one.isIndirect ? [] : one.key));
     return {
       repository: id,
-      parts: parts.map((part) => comparePart(part, lock, facts)),
+      parts: states,
+      updates: listUpdates(
+        parts,
+        states,
+        facts.servers,
+        direct.includes(baseKey) ? whole : undefined,
+      ),
       extras: [...direct, ...lock.servers.keys()].filter((key) => !ofBase.has(key))
         .length,
     };
