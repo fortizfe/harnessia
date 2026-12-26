@@ -32,7 +32,9 @@ export function git(dir: string, ...args: string[]): string {
     GIT_CONFIG_NOSYSTEM: '1',
   };
   const identity = ['-c', 'user.name=t', '-c', 'user.email=t@example.com'];
-  return execFileSync('git', ['-C', dir, ...identity, ...args], {
+  // A commit would leave it working in the background, on what the test looks at.
+  const settings = [...identity, '-c', 'maintenance.auto=false'];
+  return execFileSync('git', ['-C', dir, ...settings, ...args], {
     encoding: 'utf8',
     env,
     stdio: ['ignore', 'pipe', 'pipe'],
