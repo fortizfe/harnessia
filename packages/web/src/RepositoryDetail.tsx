@@ -11,6 +11,7 @@ import { LoadedSkills } from './LoadedSkills';
 import { PluginStates } from './PluginStates';
 import { RepositoryFacts } from './RepositoryFacts';
 import { SkillCosts } from './SkillCosts';
+import { StartHarness } from './StartHarness';
 import { Timeline } from './Timeline';
 import type { Check } from './useChecks';
 
@@ -22,6 +23,7 @@ interface Props {
   /** By id. */
   allSkills: Map<string, Skill>;
   agents: Agent[];
+  repositories: Repository[];
   gitMissing: boolean;
   check?: Check;
   onCheck: (repository: Repository) => void;
@@ -36,6 +38,7 @@ export function RepositoryDetail(props: Props) {
     skills,
     allSkills,
     agents,
+    repositories,
     gitMissing,
     check,
     onCheck,
@@ -106,6 +109,13 @@ export function RepositoryDetail(props: Props) {
               )}
             </>
           )}
+          <StartHarness
+            key={`start ${repository.id}`}
+            repository={repository}
+            repositories={repositories}
+            agents={agents}
+            onRescan={onRescan}
+          />
           <LoadedSkills
             key={repository.id}
             repository={repository.id}

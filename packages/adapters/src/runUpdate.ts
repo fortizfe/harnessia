@@ -3,7 +3,7 @@ import { stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { promisify } from 'node:util';
 import type { StepResult, UpdateStep } from '@harnessia/core';
-import { findClaude } from './findClaude';
+import { findProgram } from './findProgram';
 import { asFields, asText, type Fields } from './readJson';
 
 const run = promisify(execFile);
@@ -22,7 +22,7 @@ export async function runUpdate(
     () => false,
   );
   if (!isThere) return fail('This project is no longer there.');
-  const claude = await findClaude();
+  const claude = await findProgram('claude');
   if (!claude)
     return fail('Claude Code was not found. Run this command where you have it.');
 

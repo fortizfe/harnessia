@@ -776,6 +776,66 @@ async function addPluginTwice() {
   );
 }
 
+test('starts the harness of a repository from another', async ({ page }) => {
+  test.skip(process.platform === 'win32', 'The fake APM is a shell script');
+  const apm = join(configDir, 'bin', 'apm');
+  await writeFile(
+    apm,
+    `#!/bin/sh
+case "$*" in
+  --version) echo 'version 1.0.1' ;;
+  *) echo "$PWD" >> "${configDir}/ran"; echo 'name: x' > apm.yml ;;
+esac
+`,
+  );
+  await chmod(apm, 0o755);
+  const repo = join(home, 'empty', 'checked');
+  const file = join(configDir, 'repo', '.mcp.json');
+  const before = await readFile(file, 'utf8');
+  await writeFile(
+    file,
+    JSON.stringify({ mcpServers: { docs: { command: 'docs', env: { KEY: 'hidden' } } } }),
+  );
+  await page.goto(url);
+  await row(page, 'you/checked').click();
+  const button = page.getByRole('button', { name: 'Start from another repository' });
+  await button.click();
+  const dialog = page.getByRole('dialog', { name: 'Start you/checked' });
+  await dialog.getByLabel('Take from').selectOption('you/skills');
+  await expect(dialog.getByText('Set KEY.')).toBeVisible();
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.waitForFunction(() => document.getAnimations().length === 0);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations).toEqual([]);
+  }
+  await page.keyboard.press('Escape');
+  await expect(button).toBeFocused();
+
+  await button.click();
+  await dialog.getByLabel('Take from').selectOption('you/skills');
+  await dialog.getByRole('checkbox', { name: /docs/ }).check();
+  await page.setViewportSize({ width: 360, height: 800 });
+  await expectToFit(page);
+  await dialog.getByRole('button', { name: 'Download and review' }).click();
+  await expect(dialog).toContainText(/--env 'KEY=\$\{KEY\}' -- docs/);
+  await expect(dialog.getByRole('list', { name: 'Files' })).toHaveText('Newapm.yml');
+  expect(await readFile(join(configDir, 'ran'), 'utf8')).not.toContain(repo);
+  await expectToFit(page);
+
+  await dialog.getByRole('button', { name: 'Install' }).click();
+  await expect(dialog.getByRole('status')).toHaveText('you/checked has its harness');
+  await expect(dialog).toContainText('not committed');
+  expect(await readFile(join(repo, 'apm.yml'), 'utf8')).toBe('name: x\n');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(button).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'you/checked' })).toBeFocused();
+
+  await writeFile(file, before);
+  await rm(join(repo, 'apm.yml'));
+  await rm(apm);
+});
+
 test('gives one warning for a plugin in two versions', async ({ page }) => {
   await addPluginTwice();
   await page.setViewportSize({ width: 360, height: 800 });

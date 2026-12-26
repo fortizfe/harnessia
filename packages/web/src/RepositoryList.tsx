@@ -183,6 +183,7 @@ export function RepositoryList({ report, open, onRescan }: Props) {
               skills={current?.skills.flatMap((id) => skills.get(id) ?? []) ?? []}
               allSkills={skills}
               agents={report.agents}
+              repositories={byDate}
               gitMissing={Boolean(gitProblem)}
               check={current && checkOf(current)}
               onCheck={check}

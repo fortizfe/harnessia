@@ -32,6 +32,11 @@ const result: ScanResult = {
   availableSkills: [],
 };
 const override: Override = { file: '/app/.claude/settings.local.json', seen: 'abc' };
+const plan = {
+  steps: [{ command: ['one'] }, { command: ['two'] }, { command: ['three'] }],
+  files: [],
+  output: '',
+};
 let assetsDir: string;
 let server: PanelServer;
 
@@ -57,9 +62,22 @@ const overrides = {
   write: vi.fn<(...args: unknown[]) => Promise<Override | { problem: string }>>(),
 };
 
+const starter = {
+  findProblem: vi.fn<() => Promise<string | undefined>>(),
+  list: vi.fn(async () => [{ id: 'a', kind: 'skill' as const, name: 'a' }]),
+  rehearse: vi.fn(),
+  isStarted: vi.fn<(path: string) => Promise<boolean>>(),
+  findWritten: vi.fn(async () => ['new.md']),
+  run: vi.fn<(...args: unknown[]) => Promise<StepResult>>(),
+};
+
 async function start(scan: () => Promise<ScanResult> = async () => result) {
   folders.add.mockReset().mockResolvedValue(undefined);
   folders.remove.mockReset().mockResolvedValue(undefined);
+  starter.findProblem.mockReset().mockResolvedValue(undefined);
+  starter.isStarted.mockReset().mockResolvedValue(false);
+  starter.rehearse.mockReset().mockResolvedValue(plan);
+  starter.run.mockReset().mockResolvedValue({ ok: true, message: 'Done' });
   updates.plan.mockReset();
   updates.toggle
     .mockReset()
@@ -67,7 +85,7 @@ async function start(scan: () => Promise<ScanResult> = async () => result) {
   updates.run.mockReset().mockResolvedValue({ ok: true, message: 'Done' });
   overrides.read.mockReset().mockResolvedValue(override);
   overrides.write.mockReset().mockResolvedValue(override);
-  server = await startServer({ scan, folders, updates, overrides, assetsDir });
+  server = await startServer({ scan, folders, updates, overrides, starter, assetsDir });
   return server;
 }
 
@@ -383,7 +401,7 @@ describe('repositories', () => {
     path,
     skills: ['spare'],
     loaded: [],
-    harness: { plugins: [], instructions: [], servers: [], hooks: [] },
+    harness: { isStarted: false, plugins: [], instructions: [], servers: [], hooks: [] },
   });
   const spare = (realPath: string) => ({
     id: 'spare',
@@ -748,5 +766,96 @@ describe('/api/repositories/<id>/plugins/<name>/<action>', () => {
 
     finish({ ok: true, message: 'Done' });
     expect((await first).status).toBe(200);
+  });
+});
+
+describe('starting a repository', () => {
+  const [app, model] = ['app', 'model'].map((id) => ({ id, path: `/${id}` }));
+  const scan = async () =>
+    ({ ...result, repositories: [app, model] }) as unknown as ScanResult;
+  const url = '/api/repositories/app/start/model';
+  const body = JSON.stringify({ parts: ['a'], agents: ['codex'], path: '/etc' });
+  const headers = { 'content-type': 'application/json', 'content-length': body.length };
+  const rehearse = () => get(url, headers, 'POST', body);
+  const run = async (id: string) => {
+    const reply = await get(`/api/starts/${id}`, {}, 'POST');
+    const lines = reply.body.trim().split('\n');
+    return { status: reply.status, results: lines.map((line) => JSON.parse(line)) };
+  };
+
+  it('lists, rehearses and runs only the plan that was reviewed', async () => {
+    await start(scan);
+
+    expect(JSON.parse((await get(url)).body)).toEqual([
+      { id: 'a', kind: 'skill', name: 'a' },
+    ]);
+    const old = JSON.parse((await rehearse()).body);
+    const { id } = JSON.parse((await rehearse()).body);
+    expect(starter.rehearse).toHaveBeenCalledWith(model, app, [], {
+      parts: ['a'],
+      agents: ['codex'],
+    });
+    for (const wrong of [old.id, 'nope']) expect((await run(wrong)).status).toBe(409);
+    expect(starter.run).not.toHaveBeenCalled();
+
+    const { results } = await run(id);
+    expect(starter.run.mock.calls).toEqual([
+      [['one'], '/app'],
+      [['two'], '/app'],
+      [['three'], '/app'],
+    ]);
+    expect(results.map(({ ok }) => ok)).toEqual([true, true, true]);
+    expect(results.at(-1).files).toEqual(['new.md']);
+  });
+
+  it('stops at a failure, and goes on from it', async () => {
+    await start(scan);
+    const { id } = JSON.parse((await rehearse()).body);
+    starter.run
+      .mockResolvedValueOnce({ ok: true, message: 'Done' })
+      .mockResolvedValueOnce({ ok: false, message: 'No network' });
+
+    const first = await run(id);
+    expect(first.results.map(({ message }) => message)).toEqual([
+      'Done',
+      'No network',
+      expect.stringContaining('Not run'),
+    ]);
+    expect(first.results.at(-1).files).toEqual(['new.md']);
+
+    // Its own first command has created it.
+    starter.isStarted.mockResolvedValue(true);
+    starter.run.mockClear();
+    const second = await run(id);
+    expect(starter.run.mock.calls.map(([command]) => command)).toEqual([
+      ['two'],
+      ['three'],
+    ]);
+    expect(second.results.map(({ ok }) => ok)).toEqual([true, true, true]);
+  });
+
+  it('never touches a repository that is already started', async () => {
+    await start(scan);
+    const { id } = JSON.parse((await rehearse()).body);
+    starter.isStarted.mockResolvedValue(true);
+
+    expect((await get(url)).status).toBe(422);
+    expect((await rehearse()).status).toBe(422);
+    expect((await run(id)).status).toBe(409);
+    expect(starter.run).not.toHaveBeenCalled();
+  });
+
+  it('needs the key, two repositories and APM', async () => {
+    await start(scan);
+
+    expect((await get(url, { 'x-harnessia-token': 'no' })).status).toBe(401);
+    expect(
+      (await get('/api/starts/x', { 'x-harnessia-token': 'no' }, 'POST')).status,
+    ).toBe(401);
+    expect((await get('/api/repositories/app/start/app')).status).toBe(404);
+    starter.findProblem.mockResolvedValue('APM is not installed');
+    const reply = await get(url);
+    expect(reply.status).toBe(422);
+    expect(JSON.parse(reply.body).error).toBe('APM is not installed');
   });
 });

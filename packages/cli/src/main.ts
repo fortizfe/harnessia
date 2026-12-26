@@ -8,6 +8,7 @@ import {
   planToggle,
   planUpdate,
   runUpdate,
+  starter,
 } from '@harnessia/adapters';
 import { createSearchFolders, scan } from '@harnessia/core';
 import { startServer } from '@harnessia/server';
@@ -47,6 +48,7 @@ if (mode === 'json') {
     scan: scanAll,
     folders,
     overrides,
+    starter,
     updates: { plan: planUpdate, toggle: planToggle, run: runUpdate },
     assetsDir: join(import.meta.dirname, 'web'),
   });

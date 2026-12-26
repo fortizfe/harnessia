@@ -62,7 +62,13 @@ describe('repositories of a scan', () => {
       },
       skills: [],
       loaded: [],
-      harness: { plugins: [], instructions: [], servers: [], hooks: [] },
+      harness: {
+        isStarted: false,
+        plugins: [],
+        instructions: [],
+        servers: [],
+        hooks: [],
+      },
     });
 
     await writeFile(join(repo, 'new'), 'x');
@@ -192,7 +198,13 @@ describe('repositories of a scan', () => {
         path: repo,
         skills: [],
         loaded: [],
-        harness: { plugins: [], instructions: [], servers: [], hooks: [] },
+        harness: {
+          isStarted: false,
+          plugins: [],
+          instructions: [],
+          servers: [],
+          hooks: [],
+        },
       },
     ]);
     expect(result.warnings).toMatchObject([{ kind: 'git-missing' }]);

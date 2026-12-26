@@ -6,5 +6,6 @@ export { overrides } from './overrides';
 export { planToggle } from './planToggle';
 export { planUpdate } from './planUpdate';
 export { runUpdate } from './runUpdate';
+export { starter } from './starter';
 
 export const adapters: AgentAdapter[] = [claudeCode, ...otherAgents];

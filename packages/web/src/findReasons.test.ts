@@ -12,7 +12,7 @@ const repository = (modified?: boolean): Repository => ({
   },
   skills: [],
   loaded: [],
-  harness: { plugins: [], instructions: [], servers: [], hooks: [] },
+  harness: { isStarted: false, plugins: [], instructions: [], servers: [], hooks: [] },
 });
 const checked = (status: RemoteCheck['status']) => ({
   result: { status, checkedAt: '' },

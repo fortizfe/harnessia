@@ -58,7 +58,10 @@ export async function readInstalledPlugins(
 }
 
 /** What the marketplace says about a plugin named `plugin@marketplace`. */
-async function readOffer(id: string, markets: Fields | undefined): Promise<Fields> {
+export async function readOffer(
+  id: string,
+  markets: Fields | undefined,
+): Promise<Fields> {
   const at = id.lastIndexOf('@');
   const folder = asText(asFields(markets?.[id.slice(at + 1)]).installLocation);
   if (!folder || !isAbsolute(folder)) return {};

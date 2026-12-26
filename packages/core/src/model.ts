@@ -53,7 +53,28 @@ export interface PluginState extends LoadedState {
   name: string;
 }
 
+/** Something of a repository that another one can start with. */
+export interface StartPart {
+  id: string;
+  kind: 'skill' | 'plugin' | 'server';
+  name: string;
+  /** Why it cannot be taken. */
+  reason?: string;
+  /** What to know if it is taken. */
+  note?: string;
+}
+
+/** What starting a repository would do. */
+export interface StartPlan {
+  steps: UpdateStep[];
+  files: { path: string; state: 'new' | 'changed' | 'taken' }[];
+  /** What the installer says, for the user to read. */
+  output: string;
+}
+
 export interface Harness {
+  /** It has an `apm.yml`, which says what its agents need. */
+  isStarted: boolean;
   plugins: PluginState[];
   instructions: Instruction[];
   servers: McpServer[];
@@ -200,7 +221,7 @@ export type Origin =
   /** A git repository on this machine that tracks the skill. */
   | { kind: 'repository'; name: string; path: string; url?: string }
   /** What an installer wrote down, not checked against anything. */
-  | { kind: 'declared'; name: string; file: string; url?: string }
+  | { kind: 'declared'; name: string; file: string; url?: string; folder?: string }
   | { kind: 'unknown' };
 
 export interface Version {
@@ -265,6 +286,8 @@ export interface UpdateStep {
 export interface StepResult {
   ok: boolean;
   message: string;
+  /** Those it left in the repository, at the end of a start. */
+  files?: string[];
 }
 
 export type WarningKind =

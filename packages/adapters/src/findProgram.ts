@@ -3,13 +3,15 @@ import { access, stat } from 'node:fs/promises';
 import { delimiter, isAbsolute, join } from 'node:path';
 
 /**
- * The program of Claude Code. Found here because Windows looks first in the folder a
- * command runs in, which is one of a project.
- * shortcut: the `claude.cmd` that npm installs on Windows is not found, as it needs a
- * shell; support it if somebody has it.
+ * Where a program is. Found here because Windows looks first in the folder a command runs
+ * in, which is one of a project.
+ * shortcut: a `.cmd`, such as the one that npm installs for Claude Code on Windows, is not
+ * found, as it needs a shell; support it if somebody has it.
  */
-export async function findClaude(): Promise<string | undefined> {
-  const name = process.platform === 'win32' ? 'claude.exe' : 'claude';
+export async function findProgram(
+  program: 'claude' | 'apm',
+): Promise<string | undefined> {
+  const name = process.platform === 'win32' ? `${program}.exe` : program;
   for (const folder of (process.env.PATH ?? '').split(delimiter)) {
     if (!isAbsolute(folder)) continue;
     const file = join(folder, name);

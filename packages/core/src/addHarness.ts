@@ -1,4 +1,5 @@
-import { stat } from 'node:fs/promises';
+import { lstat, stat } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { AgentAdapter, Instruction, Repository, Warning } from './model';
 
 /** Fills in what else each agent finds in each repository. */
@@ -10,6 +11,10 @@ export async function addHarness(
   const warnings = new Map<string, Warning>();
 
   for (const { path: root, harness } of repositories) {
+    harness.isStarted = await lstat(join(root, 'apm.yml')).then(
+      () => true,
+      () => false,
+    );
     const instructions = new Map<string, Instruction>();
     for (const { id, readHarness } of adapters) {
       const found = await readHarness?.(root);

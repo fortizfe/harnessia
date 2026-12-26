@@ -1,0 +1,61 @@
+import { lstat, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join, relative, sep } from 'node:path';
+import type { StartPlan, UpdateStep } from '@harnessia/core';
+import { isInside } from './isInside';
+import { runApm } from './runApm';
+
+/** Downloads and records of APM, that git ignores. */
+const OWN = ['apm_modules', '.apm-local'];
+
+/**
+ * Runs the commands in an empty folder outside of the repository, to know the files they
+ * leave: APM can tell what it would install, but not where.
+ */
+export async function rehearse(
+  steps: UpdateStep[],
+  repository: string,
+): Promise<StartPlan | { problem: string; output: string }> {
+  const base = await mkdtemp(join(tmpdir(), 'harnessia-start-'));
+  try {
+    // APM names the project after its folder.
+    const folder = join(base, basename(repository));
+    await mkdir(folder);
+    let output = '';
+    for (const { command } of steps) {
+      const env = { APM_HOME: join(base, 'home') };
+      const result = await runApm(command.slice(1), folder, { env });
+      output += `${result.output}\n`;
+      if (!result.ok) return { problem: result.message, output };
+    }
+
+    const files: StartPlan['files'] = [];
+    for (const entry of await readdir(folder, { recursive: true, withFileTypes: true })) {
+      const path = relative(folder, join(entry.parentPath, entry.name));
+      if (entry.isDirectory() || OWN.includes(path.split(sep)[0] ?? '')) continue;
+      files.push({
+        path: path.replaceAll(sep, '/'),
+        state: await stateOf(path, repository),
+      });
+    }
+    return { steps, files: files.sort((a, b) => a.path.localeCompare(b.path)), output };
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+}
+
+async function stateOf(path: string, repository: string) {
+  const isThere = (file: string) =>
+    lstat(file).then(
+      () => true,
+      () => false,
+    );
+  const file = join(repository, path);
+  let closest = file;
+  while (!(await isThere(closest))) closest = dirname(closest);
+  // Through a link it would write out of the repository.
+  if (!(await isInside(closest, repository))) return 'taken';
+  if (closest !== file) return 'new';
+  // APM adds to the settings files, and refuses to replace a skill or a plugin.
+  return /(^|\/)(skills|plugins)\//.test(path.replaceAll(sep, '/')) ? 'taken' : 'changed';
+}

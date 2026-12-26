@@ -36,6 +36,14 @@ describe('readSkillLock', () => {
     });
   });
 
+  it('reads the folder it has in its repository', async () => {
+    await lock({ one: { ...entry, skillPath: 'skills/one/SKILL.md' } });
+    expect(await readSkillLock(one)).toMatchObject({ folder: 'skills/one' });
+
+    await lock({ one: { ...entry, skillPath: 'SKILL.md' } });
+    expect(await readSkillLock(one)).toMatchObject({ folder: '' });
+  });
+
   it('recognises an entry that is a link to the skill', async () => {
     await symlink(one, join(base, 'skills', 'alias'), 'junction');
     await lock({ gone: entry, alias: entry });

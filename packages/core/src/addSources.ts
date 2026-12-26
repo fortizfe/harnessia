@@ -76,7 +76,13 @@ async function readRepositories(roots: Map<string, Skill[]>) {
       path: root,
       skills: installed.map((skill) => skill.id),
       loaded: [],
-      harness: { plugins: [], instructions: [], servers: [], hooks: [] },
+      harness: {
+        isStarted: false,
+        plugins: [],
+        instructions: [],
+        servers: [],
+        hooks: [],
+      },
     };
     repositories.push(repository);
     if (problem) return;
