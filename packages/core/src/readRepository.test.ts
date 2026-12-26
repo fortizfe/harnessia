@@ -269,5 +269,6 @@ describe('a hostile repository', () => {
     // Control: without the protections, git goes to the remote on its own.
     git(partial, 'rev-list', '-1', 'HEAD', '--', 'skills/one');
     expect(await marks()).toEqual(['ran-fetch']);
-  });
+    // Over twenty real processes, which Windows takes seconds to start.
+  }, 20_000);
 });

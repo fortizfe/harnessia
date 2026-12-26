@@ -42,11 +42,11 @@ describe('runGit', () => {
   });
 
   it('never runs a git from the current folder', async () => {
-    // Another program under that name: its answer is not a version of git.
-    await copyFile(
-      process.execPath,
-      join(bin, process.platform === 'win32' ? 'git.exe' : 'git'),
-    );
+    // Another program under that name: its answer is not a version of git. A small one,
+    // as copying Node itself takes seconds on a busy disk.
+    await (process.platform === 'win32'
+      ? copyFile(`${process.env.SystemRoot}\\System32\\where.exe`, join(bin, 'git.exe'))
+      : copyFile('/bin/echo', join(bin, 'git')));
     const before = process.cwd();
     process.chdir(bin);
     try {
