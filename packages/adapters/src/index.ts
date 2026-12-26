@@ -4,6 +4,7 @@ import { otherAgents } from './otherAgents';
 
 export { addBase } from './addBase';
 export { chooseBase } from './chooseBase';
+export { type Change, compareCommits, type HarnessChanges } from './compareCommits';
 export { excludeProject } from './excludeProject';
 export { overrides } from './overrides';
 export { planToggle } from './planToggle';

@@ -1,7 +1,8 @@
 import { realpath } from 'node:fs/promises';
 import { relative, sep } from 'node:path';
+import { tokensIn } from './estimateTokens';
 import { isInside } from './isInside';
-import type { AgentAdapter, Repository, Skill, SkillState, Warning } from './model';
+import type { AgentAdapter, Repository, Skill, Warning } from './model';
 
 /** Fills in the skills that each agent loads when it works in each repository. */
 export async function addLoaded(
@@ -34,7 +35,7 @@ export async function addLoaded(
             ...(plugin && { plugin: plugin.name }),
             ...(home?.folder && { folder: home.folder }),
             ...state,
-            ...(state?.state && { tokens: tokensOf(skill, state.state) }),
+            ...(state?.state && { tokens: tokensIn(state.state, skill.tokens) }),
           };
           // Two installations may say the same: a plugin of the user and of the project.
           const key = JSON.stringify(loaded);
@@ -46,11 +47,6 @@ export async function addLoaded(
     }
   }
   return [...warnings.values()];
-}
-
-function tokensOf({ tokens }: Skill, state: SkillState): number {
-  if (state === 'on') return tokens.listed;
-  return state === 'name-only' ? tokens.name : 0;
 }
 
 /** The innermost repository of each project, and the folder of the project inside it. */
