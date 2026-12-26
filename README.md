@@ -76,10 +76,12 @@ an `ssh` program other than OpenSSH, it may not work.
 
 ## Skills
 
-Open **Skills** to search by name or summary and filter by scope and origin. Open
-**Location** on a skill to see where it is installed.
+Open **Skills** to see how many of your skills come from your repositories, and which
+scope each origin ends up in. Select an origin, a scope or the band between them to see
+only those skills, and select it again to go back. You can also search by name or
+summary. Open **Location** on a skill to see where it is installed.
 
-![The skills view, listing sample skills with their scope, origin and version](docs/panel.png)
+![The skills view: bands from the origin of nine sample skills to their scope, and a card for each skill](docs/panel.png)
 
 ### Read a skill
 

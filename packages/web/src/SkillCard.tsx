@@ -10,11 +10,11 @@ export function SkillCard({ skill }: { skill: Skill }) {
 
   return (
     <li className="card">
-      <h2>
+      <h3>
         <a id={`skill-${skill.id}`} href={`#${sessionKey()}/${skill.id}`}>
           {skill.name}
         </a>
-      </h2>
+      </h3>
       <p className="summary">{skill.summary || 'No description'}</p>
       <p className="meta">
         {scopes.map((scope) => (

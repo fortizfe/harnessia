@@ -58,7 +58,7 @@ afterEach(() => {
 });
 
 const names = () =>
-  screen.queryAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+  screen.queryAllByRole('heading', { level: 3 }).map((h) => h.textContent);
 window.location.hash = 'session-key/skills';
 
 const loaded = () => screen.findByRole('heading', { name: 'alpha' });
@@ -226,8 +226,60 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'Retry' })).toBeDefined();
   });
 
-  const select = (name: string, value: string) =>
-    userEvent.selectOptions(screen.getByRole('combobox', { name }), value);
+  const node = (name: string) => screen.getByRole('button', { name });
+  const pressed = () =>
+    screen.queryAllByRole('button', { pressed: true }).map((one) => one.textContent);
+
+  it('says how many come from repositories and opens the one chosen', async () => {
+    const [alpha, beta] = report.skills as [Skill, Skill];
+    const origin = { kind: 'repository' as const, name: 'you/skills', path: '/skills' };
+    serve(async () =>
+      ok({
+        ...report,
+        skills: [
+          { ...alpha, origin },
+          { ...beta, origin: { kind: 'unknown' } },
+        ],
+        repositories: [{ id: 'r1', name: 'you/skills', path: '/skills', skills: [] }],
+      }),
+    );
+    render(<App />);
+    await loaded();
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
+      '1 of 2 skills comes from your repositories',
+    );
+    const open = () => screen.queryByRole('link', { name: 'Open repository' });
+
+    await userEvent.click(node('1 Unknown origin'));
+    expect(open()).toBeNull();
+    await userEvent.click(node('1 you/skills'));
+    expect(names()).toEqual(['alpha']);
+    expect(open()?.getAttribute('href')).toMatch(/^#.*\/repo\/r1$/);
+
+    await userEvent.click(node('1 you/skills'));
+    expect(names()).toEqual(['alpha', 'beta']);
+    expect(open()).toBeNull();
+  });
+
+  it('does not say where they come from when git is missing', async () => {
+    const warning = { kind: 'git-missing' as const, paths: [], message: 'No git' };
+    serve(async () => ok({ ...report, warnings: [warning] }));
+    render(<App />);
+    await loaded();
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('2 skills');
+  });
+
+  it('chooses a band, which is an origin and a scope, and takes it back', async () => {
+    serve(async () => ok(report));
+    const { container } = render(<App />);
+    await loaded();
+    const band = container.querySelector('.flow path') as Element;
+
+    await userEvent.click(band);
+    expect(pressed()).toHaveLength(2);
+    await userEvent.click(band);
+    expect(pressed()).toEqual([]);
+  });
 
   it('combines scope, origin and search, and clears them at once', async () => {
     const [alpha, beta] = report.skills as [Skill, Skill];
@@ -256,12 +308,13 @@ describe('App', () => {
     await loaded();
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
 
-    await select('Scope', 'Project');
+    await userEvent.click(node('2 Project'));
     expect(names()).toEqual(['alpha', 'gamma']);
     expect(screen.getByRole('status', { name: 'Results' }).textContent).toBe('2 skills');
-    await select('Scope', 'Personal');
+    await userEvent.click(node('2 Personal'));
     expect(names()).toEqual(['alpha', 'beta']);
-    await select('Origin', 'Declared');
+    await userEvent.click(node('1 x'));
+    expect(pressed()).toEqual(['1 x', '2 Personal']);
     expect(names()).toEqual(['beta']);
     await userEvent.type(searchBox(), 'alpha');
     expect(names()).toEqual([]);

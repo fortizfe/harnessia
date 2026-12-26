@@ -195,7 +195,7 @@ test('filters by scope and changes the search folders', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Add a folder' }).fill('~/work');
   await page.keyboard.press('Enter');
   await expect(results).toHaveText('4 skills');
-  await page.getByRole('combobox', { name: 'Scope' }).selectOption('Project');
+  await page.getByRole('button', { name: '1 Project' }).click();
   await expect(results).toHaveText('1 skill');
   await expect(page.locator('.meta').getByText('project · app')).toBeVisible();
 
@@ -205,6 +205,18 @@ test('filters by scope and changes the search folders', async ({ page }) => {
   await page.getByRole('button', { name: /^Remove/ }).click();
   await expect(results).toHaveText('3 skills');
   await expect(page.locator('.folders summary')).toBeFocused();
+});
+
+test('chooses a band of the flow and opens its repository', async ({ page }) => {
+  await page.goto(`${url}/skills`);
+  const results = page.getByRole('status', { name: 'Results' });
+  await expect(results).toHaveText('3 skills');
+
+  await page.locator('.flow path[data-kind="repository"]').first().click();
+  await expect(results).toHaveText('1 skill');
+  await page.getByRole('link', { name: 'Open repository' }).click();
+
+  await expect(page.getByRole('heading', { name: 'you/skills' })).toBeInViewport();
 });
 
 test('shows nothing without the session key', async ({ page }) => {
@@ -276,9 +288,9 @@ test('works with the keyboard, showing the focus', async ({ page }) => {
     page.getByRole('button', { name: 'Refresh' }),
     page.locator('.folders summary'),
     page.locator('.warnings summary'),
+    // Three origins and their only scope.
+    ...[0, 1, 2, 3].map((i) => page.locator('.node').nth(i)),
     page.getByRole('searchbox'),
-    page.getByRole('combobox', { name: 'Scope' }),
-    page.getByRole('combobox', { name: 'Origin' }),
   ]) {
     await page.keyboard.press('Tab');
     await expect(control).toBeFocused();

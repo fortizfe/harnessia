@@ -1,6 +1,7 @@
 import type { Repository } from '@harnessia/core';
 import { sessionKey } from './api';
 import { describeProgress } from './describeProgress';
+import { describeSkills } from './describeSkills';
 import { formatAge } from './formatAge';
 import { Sparkline } from './Sparkline';
 import { StatusDot } from './StatusDot';
@@ -27,7 +28,7 @@ export function RepositoryRow({
     !state && !gitMissing && 'Git could not read it',
     check && describeProgress(check),
     state?.modified && 'Uncommitted changes',
-    skills.length > 0 && (skills.length === 1 ? '1 skill' : `${skills.length} skills`),
+    skills.length > 0 && describeSkills(skills.length),
   ];
 
   return (
