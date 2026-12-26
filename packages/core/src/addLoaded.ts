@@ -14,6 +14,7 @@ export async function addLoaded(
   const warnings = new Map<string, Warning>();
 
   for (const repository of repositories) {
+    const seen = new Set<string>();
     for (const adapter of adapters) {
       const states = await adapter.readStates?.(repository.path);
       for (const warning of states?.warnings ?? [])
@@ -25,14 +26,19 @@ export async function addLoaded(
           if (agent !== adapter.id) continue;
           const home = project === undefined ? undefined : homes.get(project);
           if (project !== undefined && home?.repository !== repository) continue;
-          repository.loaded.push({
+          const loaded = {
             skill: skill.id,
             agent,
             scope,
             ...(plugin && { plugin: plugin.name }),
             ...(home?.folder && { folder: home.folder }),
             ...states?.stateOf(skill.name, installation),
-          });
+          };
+          // Two installations may say the same: a plugin of the user and of the project.
+          const key = JSON.stringify(loaded);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          repository.loaded.push(loaded);
         }
       }
     }

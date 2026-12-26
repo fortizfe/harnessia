@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -98,6 +98,13 @@ describe('state of a skill', () => {
 
     expect(stateOf('x', pluginSkill('a@market', 'synced'))).toEqual({ state: 'on' });
     expect(stateOf('x', pluginSkill('b@market', 'synced')).state).toBe('off');
+  });
+
+  it.skipIf(process.platform === 'win32')('never reads an endless file', async () => {
+    await mkdir(dirname(files.project), { recursive: true });
+    await symlink('/dev/zero', files.project);
+
+    expect((await read()).stateOf('a', personal)).toEqual({ decidedBy: files.project });
   });
 
   it('is unknown when a file that may decide it is damaged', async () => {

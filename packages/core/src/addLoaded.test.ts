@@ -56,6 +56,12 @@ describe('skills loaded in a repository', () => {
     ]);
   });
 
+  it('appear once when two installations say the same', async () => {
+    roots.push({ path: join(base, 'home'), scope: 'personal' });
+
+    expect((await loadedIn(app)).loaded).toHaveLength(1);
+  });
+
   it('say the folder they are limited to', async () => {
     await projectSkill(join(app, 'packages', 'web'), 'nested');
 
