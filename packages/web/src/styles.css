@@ -311,6 +311,21 @@ dd {
   margin-top: 0.5rem;
 }
 
+/* The space of the arrow is lost between flex items. */
+.back {
+  gap: 0.25rem;
+}
+
+/* Below the text size, the default of h5 and h6, a title does not read as one. */
+.document h4 {
+  font-size: 1.125rem;
+}
+
+.document h5,
+.document h6 {
+  font-size: 1rem;
+}
+
 .detail {
   max-width: 48rem;
 }
