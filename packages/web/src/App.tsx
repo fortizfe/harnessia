@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
+import { RepositoryList } from './RepositoryList';
 import { Skeleton } from './Skeleton';
 import { SkillDetail } from './SkillDetail';
 import { SkillList } from './SkillList';
@@ -77,7 +78,7 @@ export function App() {
               <SkillList report={report} onFolderChange={changeFolder} />
             </div>
             <div hidden={view !== 'repositories'}>
-              <h2>Repositories</h2>
+              <RepositoryList report={report} />
             </div>
           </>
         )}

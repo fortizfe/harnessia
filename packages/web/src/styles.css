@@ -398,6 +398,54 @@ dd {
   color: var(--warning);
 }
 
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.title h2,
+.title h3 {
+  min-width: 0;
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.repositories {
+  display: grid;
+  gap: 1rem;
+  max-width: 48rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.75rem;
+  margin: 0.75rem 0 0;
+  font-size: 0.875rem;
+}
+
+.card ul a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+.check {
+  margin: 0.5rem 0 0;
+  font-weight: 600;
+}
+
+.attention {
+  color: var(--warning);
+}
+
 .warnings code {
   display: block;
   color: var(--muted);

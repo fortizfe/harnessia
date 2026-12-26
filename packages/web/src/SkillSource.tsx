@@ -1,4 +1,5 @@
 import type { Origin, Skill, Version } from '@harnessia/core';
+import { formatDay } from './formatDay';
 
 export function SkillSource({ skill }: { skill: Skill }) {
   const { origin, version } = skill;
@@ -30,8 +31,6 @@ function describeVersion({ value, source, date, modified }: Version): string {
   if (source === 'plugin') return `${value} · from the plugin`;
   const short = value.slice(0, 7);
   if (source === 'hash') return `${short} · content hash`;
-  const day = date && `, ${dayFormat.format(new Date(date))}`;
+  const day = date && `, ${formatDay(date)}`;
   return `${short} · last commit${day ?? ''}${modified ? ' · modified' : ''}`;
 }
-
-const dayFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' });
