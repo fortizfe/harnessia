@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { AgentAdapter, LoadedState, SkillState } from '@harnessia/core';
+import type { AgentAdapter, HookSet, LoadedState, SkillState } from '@harnessia/core';
 import { readSettings, type Settings } from './readSettings';
 
 const STATES = new Set<unknown>(['on', 'name-only', 'user-invocable-only', 'off']);
@@ -12,7 +12,9 @@ const isState = (value: unknown): value is SkillState => STATES.has(value);
 export async function readStates(
   config: string,
   repository: string,
-): ReturnType<NonNullable<AgentAdapter['readStates']>> {
+): Promise<
+  Awaited<ReturnType<NonNullable<AgentAdapter['readStates']>>> & { hooks: HookSet[] }
+> {
   const own = join(repository, '.claude');
   // The first one that names a skill or plugin decides.
   const files = await Promise.all(
@@ -24,6 +26,7 @@ export async function readStates(
   );
 
   return {
+    hooks: files.toReversed().flatMap(({ hooks }) => hooks),
     stateOf(name, { scope, plugin }) {
       if (!plugin)
         return decide(files, 'on', ({ skillOverrides }) => {

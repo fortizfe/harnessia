@@ -4,6 +4,7 @@ import { claudeFolder } from './claudeFolder';
 import { exists } from './exists';
 import { findProjects } from './findProjects';
 import { listFolders } from './listFolders';
+import { readHarness } from './readHarness';
 import { readInstalledPlugins } from './readInstalledPlugins';
 import { readStates } from './readStates';
 import { readSyncedPlugins } from './readSyncedPlugins';
@@ -34,7 +35,7 @@ export const claudeCode: AgentAdapter = {
         })),
       ...installed.roots,
       ...accounts.map((name) => ({ path: join(synced, name), scope: 'synced' as const })),
-      ...syncedPlugins,
+      ...syncedPlugins.roots,
     ];
     return {
       roots,
@@ -43,5 +44,6 @@ export const claudeCode: AgentAdapter = {
       warnings: [...projects.warnings, ...installed.warnings],
     };
   },
+  readHarness: (repository) => readHarness(claudeFolder(), repository),
   readStates: (repository) => readStates(claudeFolder(), repository),
 };

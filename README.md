@@ -55,6 +55,16 @@ an organization manages are not taken into account. Harnessia does not read the 
 the other agents, so it only says that a skill is installed. The other list has the skills that the
 repository contains, even if no agent loads them.
 
+**Instructions** are the files that agents read at the start of a session, such as `CLAUDE.md`
+and `AGENTS.md`, with the agents that read each one and its size. They are those of your user
+and of the root of the repository, not those of its subfolders nor the files they import.
+
+**MCP servers** and **Hooks** are those that Claude Code finds in the project and in the
+plugins that are on there. You see the name and connection of each server, and how many hooks
+each file declares for an event. Your personal and local servers are not included: run
+`claude mcp list` to see them. Harnessia never starts a server or a hook, and never shows
+their commands, addresses, headers or variables, which may hold secrets.
+
 **Last commit** places each repository by how long ago it was committed to. Select one of
 its four periods to see only the repositories in it, or a dot to open its repository. The
 same chart shows when the skills of a repository changed.
@@ -131,7 +141,8 @@ that their documentation gives:
 | Gemini CLI     | `~/.gemini/skills`, `~/.agents/skills`                               | `.gemini/skills`, `.agents/skills`                                       |
 | Cursor         | `~/.agents/skills` and those in `~/.cursor`, `~/.claude`, `~/.codex` | `.agents/skills`, `.cursor/skills`, `.claude/skills` and `.codex/skills` |
 
-Personal skills only count if the agent has its own folder, such as `~/.codex`. Skills that
+Personal skills only count if the agent has its own folder, such as `~/.codex` (or
+`$CODEX_HOME`). Skills that
 come with an agent or with its plugins and extensions are left out.
 
 ### Search folders
@@ -248,7 +259,30 @@ If the skill uses Git LFS, _modified_ can appear without real changes.
           "scope": "personal",
           "state": "on"
         }
-      ]
+      ],
+      "harness": {
+        "instructions": [
+          {
+            "path": "/home/you/code/my-skills/AGENTS.md",
+            "size": 900,
+            "agents": ["claude-code", "codex", "copilot", "cursor"]
+          }
+        ],
+        "servers": [
+          {
+            "name": "database",
+            "type": "stdio",
+            "file": "/home/you/code/my-skills/.mcp.json"
+          }
+        ],
+        "hooks": [
+          {
+            "event": "Stop",
+            "count": 1,
+            "file": "/home/you/code/my-skills/.claude/settings.json"
+          }
+        ]
+      }
     }
   ],
   "availableSkills": []
@@ -280,6 +314,9 @@ description), `user-invocable-only` (only when you call it) or `off`, and `decid
 settings file that says so. There is no `state` when that file cannot be read, nor for
 agents other than Claude Code.
 
+`size` is in bytes. A server or hook of a plugin has the name of the `plugin`, and a server
+has no `type` when Claude Code would not accept its connection.
+
 Problems never stop the scan. They are listed under `warnings`:
 
 | Kind                 | What it means                                                                                                                |
@@ -301,8 +338,8 @@ Problems never stop the scan. They are listed under `warnings`:
 - It never writes to your skills, repositories or agent settings. The only file it writes is
   its own list of search folders. The one thing it can change is the version of a plugin,
   through Claude Code itself and [only when you confirm it](#a-plugin-in-several-versions).
-- It never runs anything found in a skill, nor the hooks, filters or other commands that a
-  repository sets up.
+- It never runs anything found in a skill, nor the hooks, MCP servers, filters or other
+  commands that a repository or a plugin sets up. It never shows those commands either.
 - It never shows passwords or tokens kept in the address of a remote.
 - It never uses the network beyond your own machine unless you press **Check** or
   confirm an update, and sends
