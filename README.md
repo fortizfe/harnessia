@@ -66,7 +66,7 @@ repository is not touched.
 
 ### What uses the network
 
-Only **Check** and **Check all**. Git uses the credentials you already have and never asks
+**Check**, **Check all** and [updating a plugin](#a-plugin-in-several-versions). To check, Git uses the credentials you already have and never asks
 for one: if they are not enough, the repository is not reachable. Git runs outside your
 repository, so only your own Git settings count. Settings that a repository keeps for its
 own connections, such as `core.sshCommand` or a credential helper, are ignored. So are the
@@ -124,6 +124,24 @@ folder. From your first change on, Harnessia uses your list, which it keeps in
 If you run it from your home folder, it goes through all of it except `Library` on macOS
 and `AppData` on Windows. That takes longer, and macOS may ask for permission to read some
 folders. If you refuse, Harnessia skips them.
+
+### A plugin in several versions
+
+Claude Code can have the same plugin installed for you and, in another version, for one
+project. Its skills are then in both versions. Harnessia gives a single warning that says
+which version is where.
+
+![The window that updates a sample plugin: the commands to run and the folder of each one](docs/update.png)
+
+**Update all copies** takes each copy to the last version. First you see the exact
+commands, and nothing runs until you confirm them. They are commands of Claude Code
+(`claude plugin marketplace update` and `claude plugin update`), so they use the network
+and change your Claude Code plugins. Restart Claude Code afterwards. If one fails, the
+others still run, and you can try again.
+
+You need `claude` in your `PATH`; on Windows, only `claude.exe` works. If it is not there,
+you can copy the commands. If the marketplace asks you to approve a command of its own,
+Harnessia never does it for you: update the plugin in your terminal.
 
 ## Where a skill comes from
 
@@ -240,11 +258,13 @@ Problems never stop the scan. They are listed under `warnings`:
 ## What Harnessia never does
 
 - It never writes to your skills, repositories or agent settings. The only file it writes is
-  its own list of search folders.
+  its own list of search folders. The one thing it can change is the version of a plugin,
+  through Claude Code itself and [only when you confirm it](#a-plugin-in-several-versions).
 - It never runs anything found in a skill, nor the hooks, filters or other commands that a
   repository sets up.
 - It never shows passwords or tokens kept in the address of a remote.
-- It never uses the network beyond your own machine unless you press **Check**, and sends
+- It never uses the network beyond your own machine unless you press **Check** or
+  confirm an update, and sends
   no telemetry. The panel only listens on `127.0.0.1`, refuses requests from other sites and needs the access key
   to show your skills.
 

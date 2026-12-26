@@ -3,8 +3,18 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { type IncomingMessage, type OutgoingHttpHeaders, request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ScanResult } from '@harnessia/core';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { ScanResult, StepResult, UpdateStep } from '@harnessia/core';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import type { PlanUpdate } from './addUpdates';
 import { type PanelServer, startServer } from './startServer';
 
 const result: ScanResult = {
@@ -28,11 +38,17 @@ afterAll(() => rm(assetsDir, { recursive: true, force: true }));
 afterEach(() => server.close());
 
 const folders = { add: vi.fn(), remove: vi.fn() };
+const updates = {
+  plan: vi.fn<PlanUpdate>(),
+  run: vi.fn<(step: UpdateStep) => Promise<StepResult>>(),
+};
 
 async function start(scan: () => Promise<ScanResult> = async () => result) {
   folders.add.mockReset().mockResolvedValue(undefined);
   folders.remove.mockReset().mockResolvedValue(undefined);
-  server = await startServer({ scan, folders, assetsDir });
+  updates.plan.mockReset();
+  updates.run.mockReset().mockResolvedValue({ ok: true, message: 'Done' });
+  server = await startServer({ scan, folders, updates, assetsDir });
   return server;
 }
 
@@ -415,5 +431,139 @@ describe('repositories', () => {
     expect(reply.status).toBe(500);
     expect(reply.body).not.toContain('nowhere');
     vi.mocked(console.error).mockRestore();
+  });
+});
+
+describe('update of a plugin', () => {
+  let copies: { version: string }[];
+  const steps = [{ command: ['one'] }, { command: ['two'], folder: '/code/app' }];
+
+  beforeEach(async () => {
+    copies = [{ version: '1' }, { version: '2' }];
+    const plugin = { name: 'p@m', skills: ['a'] };
+    await start(async () => ({
+      ...result,
+      warnings: [
+        {
+          kind: 'plugin-versions',
+          paths: [],
+          message: 'x',
+          plugin: { ...plugin, copies },
+        },
+        { kind: 'duplicate-name', paths: [], message: 'y' },
+      ],
+    }));
+    updates.plan.mockReturnValue(steps);
+  });
+
+  const scanned = async () => JSON.parse((await get('/api/scan')).body).warnings;
+  const idOfUpdate = async () => (await scanned())[0].plugin.update.id;
+  const update = (id: string) => get(`/api/plugins/${id}/update`, {}, 'POST');
+
+  it('shows its commands in the scan, if there are any', async () => {
+    const [first, second] = await scanned();
+    expect(first.plugin.update).toEqual({
+      id: expect.stringMatching(/^[0-9a-f]{16}$/),
+      steps,
+    });
+    expect(second).not.toHaveProperty('plugin');
+
+    updates.plan.mockReturnValue(undefined);
+    expect((await scanned())[0].plugin).not.toHaveProperty('update');
+    expect(updates.run).not.toHaveBeenCalled();
+  });
+
+  it('runs every command in order, also after one that fails', async () => {
+    updates.run.mockResolvedValueOnce({ ok: false, message: 'No' });
+    const { status, body } = await update(await idOfUpdate());
+
+    expect(status).toBe(200);
+    expect(
+      body
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line)),
+    ).toEqual([
+      { ok: false, message: 'No' },
+      { ok: true, message: 'Done' },
+    ]);
+    expect(updates.run.mock.calls).toEqual(steps.map((step) => [step]));
+  });
+
+  it('runs nothing if the copies are not the ones that were shown', async () => {
+    const id = await idOfUpdate();
+    copies = [{ version: '1' }, { version: '3' }];
+    const { status, body } = await update(id);
+
+    expect(status).toBe(409);
+    expect(body).toContain('have changed');
+    expect((await update('unknown')).status).toBe(409);
+    expect(updates.run).not.toHaveBeenCalled();
+  });
+
+  it('runs one at a time', async () => {
+    const id = await idOfUpdate();
+    let end = () => {};
+    updates.run.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          end = () => resolve({ ok: true, message: 'Done' });
+        }),
+    );
+    const first = update(id);
+    await vi.waitFor(() => expect(updates.run).toHaveBeenCalled());
+
+    const second = await update(id);
+    expect(second.status).toBe(409);
+    expect(second.body).toContain('under way');
+
+    end();
+    expect((await first).status).toBe(200);
+    expect(updates.run).toHaveBeenCalledTimes(2);
+    expect((await update(id)).status).toBe(200);
+  });
+
+  it('goes on when the browser leaves halfway', async () => {
+    const id = await idOfUpdate();
+    updates.run.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return { ok: true, message: 'Done' };
+    });
+    const { origin, hash } = new URL(server.url);
+    const leave = new AbortController();
+    await fetch(`${origin}/api/plugins/${id}/update`, {
+      method: 'POST',
+      headers: { 'x-harnessia-token': hash.slice(1) },
+      signal: leave.signal,
+    });
+    leave.abort();
+
+    await vi.waitFor(() => expect(updates.run).toHaveBeenCalledTimes(2));
+    await vi.waitFor(async () => expect((await update(id)).status).toBe(200));
+  });
+
+  it('needs the session key and POST, from the panel itself', async () => {
+    const path = `/api/plugins/${await idOfUpdate()}/update`;
+
+    expect((await get(path, { 'x-harnessia-token': '' }, 'POST')).status).toBe(401);
+    expect((await get(path, { origin: 'http://evil.example' }, 'POST')).status).toBe(403);
+    expect((await get(path)).status).toBe(405);
+    expect(updates.run).not.toHaveBeenCalled();
+  });
+
+  it('can be tried again after an unexpected failure', async () => {
+    const id = await idOfUpdate();
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    updates.run.mockRejectedValueOnce(new Error('x'));
+
+    const { origin, hash } = new URL(server.url);
+    const headers = { 'x-harnessia-token': hash.slice(1) };
+    const cut = await fetch(`${origin}/api/plugins/${id}/update`, {
+      method: 'POST',
+      headers,
+    });
+    // Cut short, so that it is not taken for a complete answer.
+    await expect(cut.text()).rejects.toThrow();
+    expect((await update(id)).status).toBe(200);
   });
 });

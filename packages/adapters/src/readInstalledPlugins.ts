@@ -39,7 +39,7 @@ export async function readInstalledPlugins(
           ...skills,
           scope: 'plugin',
           ...(project && { project }),
-          plugin: { name, version, file },
+          plugin: { name, version, scope: asText(entry.scope), file },
         });
       }
     }

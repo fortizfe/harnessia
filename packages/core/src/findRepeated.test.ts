@@ -13,8 +13,8 @@ const skill = (name: string, realPath: string, ...from: Partial<Installation>[])
       ...one,
     })),
   }) as Skill;
-const plugin = (name: string, version?: string, project?: string) => ({
-  plugin: { name, version, file: '/list' },
+const plugin = (name: string, version?: string, project?: string, scope?: string) => ({
+  plugin: { name, version, scope, file: '/list' },
   ...(project && { project }),
 });
 const kinds = (skills: Skill[]) => findRepeated(skills).map((one) => one.kind);
@@ -52,6 +52,24 @@ it('gives every copy, also those that share a folder', () => {
     { version: '2' },
     { version: '1', project: '/x' },
     { version: '1', project: '/y' },
+  ]);
+});
+
+it('tells apart two ways of installing it in a project', () => {
+  const [warning] = findRepeated([
+    skill(
+      'a',
+      '/1/a',
+      plugin('p', '1', '/x', 'project'),
+      plugin('p', '1', '/x', 'local'),
+    ),
+    skill('a', '/2/a', plugin('p', '2', undefined, 'user')),
+  ]);
+
+  expect(warning?.plugin?.copies.map(({ scope }) => scope).sort()).toEqual([
+    'local',
+    'project',
+    'user',
   ]);
 });
 

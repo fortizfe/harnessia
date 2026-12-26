@@ -8,7 +8,10 @@ import {
   readSkillDocument,
   type ScanReport,
   type ScanResult,
+  type StepResult,
+  type UpdateStep,
 } from '@harnessia/core';
+import { addUpdates, type PlanUpdate } from './addUpdates';
 import { readPath } from './readPath';
 
 export interface PanelServer {
@@ -46,6 +49,11 @@ export async function startServer(options: {
     add: (path: string) => Promise<string | undefined>;
     remove: (path: string) => Promise<void>;
   };
+  /** How to update the plugins that are in several versions. */
+  updates: {
+    plan: PlanUpdate;
+    run: (step: UpdateStep) => Promise<StepResult>;
+  };
   assetsDir: string;
 }): Promise<PanelServer> {
   const assets = await loadAssets(options.assetsDir);
@@ -55,13 +63,15 @@ export async function startServer(options: {
   const token = randomBytes(32).toString('base64url');
   let running: Promise<ScanReport> | undefined;
   let last: ScanReport | undefined;
+  let updating = false;
 
   function report(): Promise<ScanReport> {
     if (running) return running;
     const current = options
       .scan()
       .then((result) => {
-        const done = { ...result, scannedAt: new Date().toISOString() };
+        const warnings = addUpdates(result.warnings, options.updates.plan);
+        const done = { ...result, warnings, scannedAt: new Date().toISOString() };
         if (running === current) last = done;
         return done;
       })
@@ -123,6 +133,39 @@ export async function startServer(options: {
           error: 'The check failed. See the terminal for details.',
         });
       }
+    }
+
+    // The id stands for the commands that were on screen: no command comes from outside.
+    const update = /^\/api\/plugins\/([^/]+)\/update$/.exec(request.url ?? '');
+    if (update) {
+      if (!hasToken(request, token)) return json(401, { error: 'Missing session key' });
+      if (request.method !== 'POST') return json(405, { error: 'Method not allowed' });
+      if (updating) return json(409, { error: 'Another update is under way.' });
+      updating = true;
+      try {
+        const { warnings } = await report();
+        const found = warnings.find(({ plugin }) => plugin?.update?.id === update[1]);
+        if (!found?.plugin?.update) {
+          const error = 'The copies of this plugin have changed. Review them again.';
+          return json(409, { error });
+        }
+        // A line for each command as it ends. It goes on if the browser leaves.
+        response.writeHead(200, { ...HEADERS, 'Content-Type': 'application/x-ndjson' });
+        response.flushHeaders();
+        for (const step of found.plugin.update.steps)
+          response.write(`${JSON.stringify(await options.updates.run(step))}\n`);
+        response.end();
+      } catch (error) {
+        console.error(error);
+        if (response.headersSent) response.destroy();
+        else json(500, { error: 'The update failed. See the terminal for details.' });
+      } finally {
+        updating = false;
+        // What was scanned before no longer holds.
+        running = undefined;
+        last = undefined;
+      }
+      return;
     }
 
     if (request.method !== 'GET') return json(405, { error: 'Method not allowed' });

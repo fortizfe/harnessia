@@ -2,7 +2,7 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { adapters } from '@harnessia/adapters';
+import { adapters, planUpdate, runUpdate } from '@harnessia/adapters';
 import { createSearchFolders, scan } from '@harnessia/core';
 import { startServer } from '@harnessia/server';
 import { openBrowser } from './openBrowser';
@@ -40,6 +40,7 @@ if (mode === 'json') {
   const { url } = await startServer({
     scan: scanAll,
     folders,
+    updates: { plan: planUpdate, run: runUpdate },
     assetsDir: join(import.meta.dirname, 'web'),
   });
   console.log(`Harnessia is running at ${url}\nPress Ctrl+C to stop.`);

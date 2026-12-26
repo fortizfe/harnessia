@@ -114,6 +114,8 @@ export interface Plugin {
   /** `plugin@marketplace` when the marketplace is known. */
   name: string;
   version?: string;
+  /** For whom it is installed, as the agent calls it: `user`, `project`… */
+  scope?: string;
   /** The file that says so. */
   file: string;
 }
@@ -128,6 +130,8 @@ export interface Warning {
     copies: PluginCopy[];
     /** Names of its skills that are in more than one version. */
     skills: string[];
+    /** How to solve it. Only in the API, and when it is known. */
+    update?: { id: string; steps: UpdateStep[] };
   };
 }
 
@@ -136,6 +140,20 @@ export interface PluginCopy {
   /** Missing when the plugin does not say it. */
   version?: string;
   project?: string;
+  /** As in `Plugin`. */
+  scope?: string;
+}
+
+/** A command that updates a copy of a plugin, or what it needs before. */
+export interface UpdateStep {
+  command: string[];
+  /** Where it runs, if that matters. */
+  folder?: string;
+}
+
+export interface StepResult {
+  ok: boolean;
+  message: string;
 }
 
 export type WarningKind =
