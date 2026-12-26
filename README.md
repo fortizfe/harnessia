@@ -55,6 +55,8 @@ an organization manages are not taken into account. Harnessia does not read the 
 the other agents, so it only says that a skill is installed. The other list has the skills that the
 repository contains, even if no agent loads them.
 
+![What a sample repository has: a project skill and a plugin with their buttons, and the chart of tokens against uses](docs/harness.png)
+
 **What skills cost** estimates the tokens that the name and description of your skills add to
 every session of Claude Code in that repository. A skill that is off, or that only you can
 call, adds nothing. The chart puts them against how many times each one was used, and marks
