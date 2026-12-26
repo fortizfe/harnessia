@@ -1,4 +1,4 @@
-import type { Agent, LoadedSkill, Skill, Usage } from '@harnessia/core';
+import type { Agent, LoadedSkill, Skill, Usage } from './model';
 import { sum } from './sum';
 
 export interface SkillCost {

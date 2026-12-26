@@ -1,8 +1,8 @@
+import { sum } from '@harnessia/core/sum';
 import { useCallback, useState } from 'react';
 import { describeCommits } from './describeCommits';
 import { formatDay } from './formatDay';
 import { roundUp } from './roundUp';
-import { sum } from './sum';
 import { Tooltip } from './Tooltip';
 
 const WEEK = 7 * 864e5;

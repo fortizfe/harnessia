@@ -1,4 +1,5 @@
 import type { Repository, ScanReport } from '@harnessia/core';
+import { sum } from '@harnessia/core/sum';
 import { useEffect, useRef, useState } from 'react';
 import { ageInDays } from './ageInDays';
 import { sessionKey } from './api';
@@ -9,7 +10,6 @@ import { zoneOf } from './placeDots';
 import { RepositoryDetail } from './RepositoryDetail';
 import { RepositoryRow } from './RepositoryRow';
 import { StatusLegend } from './StatusLegend';
-import { sum } from './sum';
 import { Timeline } from './Timeline';
 import type { Checks } from './useChecks';
 

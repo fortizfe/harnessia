@@ -1,5 +1,13 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -127,11 +135,38 @@ describe('harnessia', () => {
     expect(status).toBe(0);
   });
 
-  it.each([[['--nope']], [['extra']]])('shows the usage for %j', (args) => {
-    const { status, stdout, stderr } = run(...args);
+  it('writes a report, and never over another file', async () => {
+    const first = run('--report');
 
-    expect(status).toBe(1);
-    expect(stdout).toBe('');
-    expect(stderr).toContain('Usage: harnessia [--json]');
+    expect(first.stderr).toBe('');
+    expect(first.status).toBe(0);
+    const [name = ''] = (await readdir(home)).filter((one) => one.endsWith('.html'));
+    expect(name).toMatch(/^harnessia-report-\d{4}-\d\d-\d\d\.html$/);
+    expect(first.stdout).toContain(join(home, name));
+    expect(first.stdout).toContain('names of your repositories and skills');
+    expect(await readFile(join(home, name), 'utf8')).not.toContain(home);
+
+    await writeFile(join(home, name), 'mine');
+    const second = run('--report');
+    expect(second.status).toBe(1);
+    expect(second.stdout).toBe('');
+    expect(second.stderr).toContain('already exists');
+    expect(await readFile(join(home, name), 'utf8')).toBe('mine');
   });
+
+  it('says where it has looked when there are no skills', async () => {
+    await rm(join(configDir, 'skills'), { recursive: true });
+    expect(run('--report').stdout).toContain(home);
+  });
+
+  it.each([[['--nope']], [['extra']], [['--json', '--report']]])(
+    'shows the usage for %j',
+    (args) => {
+      const { status, stdout, stderr } = run(...args);
+
+      expect(status).toBe(1);
+      expect(stdout).toBe('');
+      expect(stderr).toContain('Usage: harnessia [--json | --report]');
+    },
+  );
 });

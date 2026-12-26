@@ -1,7 +1,7 @@
+import type { SkillCost } from '@harnessia/core/measureCosts';
 import { useState } from 'react';
 import { sessionKey } from './api';
 import { formatAge } from './formatAge';
-import type { SkillCost } from './measureCosts';
 
 interface Column {
   title: string;
