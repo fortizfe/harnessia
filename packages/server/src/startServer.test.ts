@@ -834,6 +834,36 @@ describe('starting a repository', () => {
     expect(second.results.map(({ ok }) => ok)).toEqual([true, true, true]);
   });
 
+  it('never runs a plan that would write over something', async () => {
+    await start(scan);
+    starter.rehearse.mockResolvedValue({
+      ...plan,
+      files: [{ path: '.claude/x', state: 'taken' }],
+    });
+    const { id } = JSON.parse((await rehearse()).body);
+
+    expect((await run(id)).status).toBe(409);
+    expect(starter.run).not.toHaveBeenCalled();
+  });
+
+  it('can try again after a first command that left its apm.yml', async () => {
+    await start(scan);
+    const steps = [{ command: ['apm', 'init', '--yes'] }, { command: ['two'] }];
+    starter.rehearse.mockResolvedValue({ ...plan, steps });
+    const { id } = JSON.parse((await rehearse()).body);
+    starter.run.mockResolvedValueOnce({ ok: false, message: 'It took too long' });
+    await run(id);
+    starter.isStarted.mockResolvedValue(true);
+    starter.run.mockClear();
+
+    const { status, results } = await run(id);
+
+    expect(status).toBe(200);
+    expect(results.map(({ ok }) => ok)).toEqual([true, true]);
+    // That command would replace the file.
+    expect(starter.run.mock.calls.map(([command]) => command)).toEqual([['two']]);
+  });
+
   it('never touches a repository that is already started', async () => {
     await start(scan);
     const { id } = JSON.parse((await rehearse()).body);

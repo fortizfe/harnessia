@@ -25,20 +25,25 @@ const NOT_RUN: StepResult = { ok: false, message: 'Not run: the one before faile
 
 /** Keeps the last plan that the user has seen: the browser only sends its id. */
 export function createStarts(starter: Starter) {
-  let last: { id: string; folder: string; plan: StartPlan; done: number } | undefined;
+  let last:
+    | { id: string; folder: string; plan: StartPlan; done: number; isTried: boolean }
+    | undefined;
 
   return {
     async prepare(...args: Parameters<Starter['rehearse']>) {
       const plan = await starter.rehearse(...args);
       if ('problem' in plan) return plan;
-      last = { id: randomUUID(), folder: args[1].path, plan, done: 0 };
+      last = { id: randomUUID(), folder: args[1].path, plan, done: 0, isTried: false };
       return { id: last.id, ...plan };
     },
 
     /** Why a plan cannot be run, if that is the case. */
     async findProblem(id: string): Promise<string | undefined> {
       if (last?.id !== id) return 'There is a newer review. Review it again.';
-      if (last.done === 0 && (await starter.isStarted(last.folder)))
+      if (last.plan.files.some(({ state }) => state === 'taken'))
+        return 'Some of its files are already there.';
+      // After a first try, the file is that of APM.
+      if (!last.isTried && (await starter.isStarted(last.folder)))
         return 'This repository already has an apm.yml.';
       return undefined;
     },
@@ -46,12 +51,16 @@ export function createStarts(starter: Starter) {
     /** The result of each command. After a failure, it goes on from the one that failed. */
     async *run(): AsyncGenerator<StepResult> {
       if (!last) return;
-      const { plan, folder } = last;
+      const { plan, folder, isTried } = last;
+      last.isTried = true;
       let failed = false;
       for (const [i, step] of plan.steps.entries()) {
         let result: StepResult = failed ? NOT_RUN : { ok: true, message: 'Done' };
         if (!failed && i >= last.done) {
-          result = await starter.run(step.command, folder);
+          // Another `init` would replace the file of the first one.
+          const isMade = isTried && step.command[1] === 'init';
+          if (!isMade || !(await starter.isStarted(folder)))
+            result = await starter.run(step.command, folder);
           if (result.ok) last.done = i + 1;
           else failed = true;
         }

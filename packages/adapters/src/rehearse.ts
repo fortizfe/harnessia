@@ -1,5 +1,5 @@
-import { lstat, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { copyFile, lstat, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, relative, sep } from 'node:path';
 import type { StartPlan, UpdateStep } from '@harnessia/core';
 import { isInside } from './isInside';
@@ -21,9 +21,14 @@ export async function rehearse(
     // APM names the project after its folder.
     const folder = join(base, basename(repository));
     await mkdir(folder);
+    // Its own records stay out of those of the user, but the settings are the same.
+    const env = { APM_HOME: join(base, 'home') };
+    await mkdir(env.APM_HOME);
+    const settings = join(process.env.APM_HOME || join(homedir(), '.apm'), 'config.json');
+    await copyFile(settings, join(env.APM_HOME, 'config.json')).catch(() => {});
+
     let output = '';
     for (const { command } of steps) {
-      const env = { APM_HOME: join(base, 'home') };
       const result = await runApm(command.slice(1), folder, { env });
       output += `${result.output}\n`;
       if (!result.ok) return { problem: result.message, output };

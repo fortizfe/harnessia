@@ -146,6 +146,7 @@ describe.skipIf(process.platform === 'win32')('with an APM that is a script', ()
       'bin/apm',
       `#!/bin/sh
 echo "$*" >> "${base}/calls"
+[ ! -f "$APM_HOME/config.json" ] || echo configured >> "${base}/calls"
 case "$*" in
   --version) echo "Agent Package Manager (APM) CLI version $APM_FAKE" ;;
   *--mcp*) [ -f apm.yml ] || exit 2; echo '{}' > .mcp.json ;;
@@ -164,6 +165,8 @@ esac
 
   it('rehearses in another folder and says which files it would leave', async () => {
     await write('app/.mcp.json', '{}');
+    // Such as the registry of a company.
+    await write('home/config.json', '{}');
 
     const plan = await starter.rehearse(source(), target(), skills(), chosen);
 
@@ -181,8 +184,10 @@ esac
       ],
     });
     expect(await readdir(folder)).toEqual(['.mcp.json']);
-    expect(await readdir(base)).not.toContain('home');
-    expect(await readFile(join(base, 'calls'), 'utf8')).not.toContain('--force');
+    expect(await readdir(join(base, 'home'))).toEqual(['config.json']);
+    const calls = await readFile(join(base, 'calls'), 'utf8');
+    expect(calls).toContain('configured');
+    expect(calls).not.toContain('--force');
   });
 
   it('sees what is already in the place of a new file', async () => {

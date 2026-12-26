@@ -19,6 +19,8 @@ export interface Part extends StartPart {
   server?: string[];
 }
 
+/** Skills at a time: each one runs several git processes. */
+const BATCH = 8;
 const NOT_KNOWN = 'Its address is not known, so nobody else could install it.';
 const LATEST = 'Its last version, as the installed one was not written down.';
 
@@ -40,25 +42,21 @@ export async function listParts(
     ),
   );
 
-  const parts: Part[] = [];
-  for (const id of own) {
-    const skill = byId.get(id);
-    if (!skill) continue;
-    const { name, origin, realPath } = skill;
+  async function describe(skill: Skill): Promise<Part> {
+    const { id, name, origin, realPath } = skill;
     const part = { id: `skill ${id}`, kind: 'skill' as const, name };
-    if (taken.has(name)) parts.push({ ...part, reason: 'It is already there.' });
-    else
-      parts.push({
-        ...part,
-        ...refer(
-          origin.kind === 'repository'
-            ? await findPublished(origin.path, realPath)
-            : origin.kind === 'declared' && origin.url && origin.folder !== undefined
-              ? { url: origin.url, path: origin.folder }
-              : undefined,
-        ),
-      });
+    if (taken.has(name)) return { ...part, reason: 'It is already there.' };
+    if (origin.kind === 'repository')
+      return { ...part, ...refer(await findPublished(origin.path, realPath)) };
+    if (origin.kind !== 'declared' || !origin.url || origin.folder === undefined)
+      return { ...part, ...refer(undefined) };
+    return { ...part, ...refer({ url: origin.url, path: origin.folder }) };
   }
+
+  const parts: Part[] = [];
+  const some = [...own].flatMap((id) => byId.get(id) ?? []);
+  for (let i = 0; i < some.length; i += BATCH)
+    parts.push(...(await Promise.all(some.slice(i, i + BATCH).map(describe))));
 
   const there = new Set(
     target.harness.plugins.map((one) => one.state === 'on' && one.name),
