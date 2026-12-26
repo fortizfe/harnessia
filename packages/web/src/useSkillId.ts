@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 
 const read = () => window.location.hash.slice(1).split('/')[1] ?? '';
 
@@ -7,14 +7,19 @@ const read = () => window.location.hash.slice(1).split('/')[1] ?? '';
  * `onLeaveList` runs while the list is still on screen.
  */
 export function useSkillId(onLeaveList: () => void) {
-  return useSyncExternalStore((notify) => {
+  // Not read while rendering: the address changes a moment before its event.
+  const [id, setId] = useState(read);
+
+  useEffect(() => {
     let previous = read();
     const onChange = () => {
       if (!previous) onLeaveList();
       previous = read();
-      notify();
+      setId(previous);
     };
     window.addEventListener('hashchange', onChange);
     return () => window.removeEventListener('hashchange', onChange);
-  }, read);
+  }, []);
+
+  return id;
 }

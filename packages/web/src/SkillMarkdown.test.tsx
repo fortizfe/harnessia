@@ -78,3 +78,24 @@ describe('SkillMarkdown', () => {
     expect(levels).toEqual(['H4', 'H5', 'H4', 'H5', 'H6', 'H6', 'H6']);
   });
 });
+
+describe('SkillMarkdown blocks and footnotes', () => {
+  it('keeps the lines of a block of HTML', () => {
+    const container = show('<rules>\n- one\n- two\n</rules>\n\n- an <b>inline</b> tag');
+
+    const blocks = container.querySelectorAll('pre');
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]?.textContent).toBe('<rules>\n- one\n- two\n</rules>\n');
+    expect(blocks[0]?.querySelector('code.html')).not.toBeNull();
+    expect(container.querySelector('li')?.textContent).toBe('an <b>inline</b> tag');
+  });
+
+  it('hides the title of the footnotes and leaves no dead arrow', () => {
+    const container = show('a[^1]\n\n[^1]: note');
+
+    expect(screen.getByRole('heading', { name: 'Footnotes' }).className).toBe(
+      'visually-hidden',
+    );
+    expect(container.textContent).not.toContain('↩');
+  });
+});

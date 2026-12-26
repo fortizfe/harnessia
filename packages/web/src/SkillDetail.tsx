@@ -1,6 +1,7 @@
 import type { Skill } from '@harnessia/core';
 import { useEffect, useRef } from 'react';
 import { sessionKey } from './api';
+import { MarkdownBoundary } from './MarkdownBoundary';
 import { Skeleton } from './Skeleton';
 import { SkillMarkdown } from './SkillMarkdown';
 import { SkillPaths } from './SkillPaths';
@@ -62,12 +63,14 @@ export function SkillDetail({ id, skill, scannedAt }: Props) {
               {content.metadata !== undefined && (
                 <>
                   <h3>Metadata</h3>
-                  <pre className="metadata">{content.metadata}</pre>
+                  <pre className="wrap">{content.metadata}</pre>
                 </>
               )}
               <h3>SKILL.md</h3>
               <div className="document">
-                <SkillMarkdown text={content.body} />
+                <MarkdownBoundary key={content.body} text={content.body}>
+                  <SkillMarkdown text={content.body} />
+                </MarkdownBoundary>
               </div>
             </>
           )}

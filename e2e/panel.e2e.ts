@@ -330,6 +330,7 @@ test('runs and loads nothing from a hostile document', async ({ page }) => {
   await expect(document).toContainText('<script>alert(1)</script>');
   await expect(document).toContainText('Image: remote');
   await expect(document.locator('img, script')).toHaveCount(0);
+  await expect(document.locator('pre:has(> .html)')).toHaveCSS('white-space', 'pre-wrap');
   await expect(document.getByRole('link')).toHaveCount(1);
   await document.getByText('bad').click();
 
@@ -352,6 +353,17 @@ for (const colorScheme of ['light', 'dark'] as const) {
   });
 }
 
+test('shows as written a document too deep to format', async ({ page }) => {
+  await addSkill('too-deep', 'Nested', `${'>'.repeat(20000)} x`);
+  await page.goto(url);
+  await page.getByRole('link', { name: 'too-deep' }).click();
+
+  await expect(page.getByText('This document cannot be formatted')).toBeVisible();
+  await page.getByRole('link', { name: 'Back to skills' }).click();
+  await expect(page.getByRole('link', { name: 'too-deep' })).toBeFocused();
+  await rm(join(configDir, 'skills', 'too-deep'), { recursive: true });
+});
+
 test('the detail only scrolls tables and code sideways at 360px', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto(url);
@@ -362,7 +374,7 @@ test('the detail only scrolls tables and code sideways at 360px', async ({ page 
     page.locator(selector).evaluate((e) => e.scrollWidth - e.clientWidth);
   expect(await overflow('html')).toBeLessThanOrEqual(0);
   expect(await overflow('.document .scroll')).toBeGreaterThan(0);
-  expect(await overflow('.document pre')).toBeGreaterThan(0);
+  expect(await overflow('.document pre:not(:has(.html))')).toBeGreaterThan(0);
 
   const back = await page.getByRole('link', { name: 'Back to skills' }).boundingBox();
   expect(back?.height).toBeGreaterThanOrEqual(44);

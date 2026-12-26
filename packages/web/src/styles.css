@@ -354,7 +354,8 @@ dd {
   font-size: 0.875rem;
 }
 
-.detail .metadata {
+.detail .wrap,
+.detail pre:has(> code.html) {
   white-space: pre-wrap;
 }
 

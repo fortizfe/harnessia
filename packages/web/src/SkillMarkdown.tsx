@@ -1,5 +1,7 @@
+import { memo } from 'react';
 import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { keepHtmlBlocks } from './keepHtmlBlocks';
 import { nestHeadings } from './nestHeadings';
 
 /**
@@ -7,8 +9,10 @@ import { nestHeadings } from './nestHeadings';
  * elements below could reach outside the page.
  */
 const COMPONENTS: Components = {
-  a: ({ href, children }) =>
-    href && /^https?:\/\//i.test(href) ? (
+  a: ({ href, children, node }) =>
+    // The arrow back from a footnote would lead nowhere: anchors are not links here.
+    node?.properties.dataFootnoteBackref !== undefined ? null : href &&
+      /^https?:\/\//i.test(href) ? (
       <a href={href} target="_blank" rel="noreferrer noopener">
         {children}
         <span className="visually-hidden"> (opens in a new tab)</span>
@@ -29,14 +33,18 @@ const COMPONENTS: Components = {
   pre: ({ children }) => <pre tabIndex={0}>{children}</pre>,
 };
 
-export function SkillMarkdown({ text }: { text: string }) {
+/** Memoized: every scan redraws the detail, and a long document takes a while. */
+export const SkillMarkdown = memo(function SkillMarkdown({ text }: { text: string }) {
   return (
     <Markdown
-      remarkPlugins={[remarkGfm]}
+      remarkPlugins={[remarkGfm, keepHtmlBlocks]}
+      remarkRehypeOptions={{
+        footnoteLabelProperties: { className: ['visually-hidden'] },
+      }}
       rehypePlugins={[nestHeadings]}
       components={COMPONENTS}
     >
       {text}
     </Markdown>
   );
-}
+});
