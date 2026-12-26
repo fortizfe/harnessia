@@ -843,6 +843,21 @@ test('chooses the base of the team and starts from it', async ({ page }) => {
     join(root, 'apm.yml'),
     'name: base\ndependencies:\n  apm: [you/tools/lint#v1]\n',
   );
+  // As APM leaves a project, and somebody has changed a file.
+  const checked = join(home, 'empty', 'checked');
+  const file = '.claude/skills/lint/SKILL.md';
+  await mkdir(join(checked, '.claude/skills/lint'), { recursive: true });
+  await writeFile(join(checked, file), 'mine');
+  await writeFile(
+    join(checked, 'apm.lock.yaml'),
+    `dependencies:
+  - repo_url: you/tools
+    virtual_path: lint
+    resolved_commit: ${'a'.repeat(40)}
+    resolved_ref: v1
+    deployed_file_hashes: { ${file}: 'sha256:0' }
+`,
+  );
   await page.goto(url);
   await page.getByRole('link', { name: 'Team' }).click();
   await page.getByLabel('Choose a repository').selectOption('you/skills');
@@ -853,6 +868,9 @@ test('chooses the base of the team and starts from it', async ({ page }) => {
   const panel = page.getByRole('region', { name: 'you/skills' });
   await expect(panel).toContainText('Other packages (1)');
   await expect(panel).toContainText('not committed');
+  const map = page.getByRole('table', { name: /the base$/ });
+  const project = map.getByRole('row', { name: /you\/checked/ });
+  await expect(project.getByRole('cell')).toContainText(`Changed by hand${file}`);
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     await page.waitForFunction(() => document.getAnimations().length === 0);
@@ -864,6 +882,13 @@ test('chooses the base of the team and starts from it', async ({ page }) => {
   await page.reload();
   await expect(panel).toBeVisible();
   await page.setViewportSize({ width: 360, height: 800 });
+  await expect(project).toContainText('Changed by hand');
+  await project.getByRole('button', { name: 'Leave out you/checked' }).click();
+  await expect(map).toBeHidden();
+  await page.getByText('Left out (1)').click();
+  await expectToFit(page);
+  await page.getByRole('button', { name: 'Include you/checked' }).click();
+  await expect(project).toBeVisible();
   await expectToFit(page);
   await page.getByRole('link', { name: 'Repositories' }).click();
   await row(page, 'you/checked').click();
@@ -879,6 +904,8 @@ test('chooses the base of the team and starts from it', async ({ page }) => {
   await page.getByRole('button', { name: 'Stop using a base' }).click();
   await expect(panel).toBeHidden();
   await rm(join(root, 'apm.yml'));
+  await rm(join(checked, 'apm.lock.yaml'));
+  await rm(join(checked, '.claude'), { recursive: true });
 });
 
 test('gives one warning for a plugin in two versions', async ({ page }) => {

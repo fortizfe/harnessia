@@ -1,4 +1,5 @@
 export * from './checkRemote';
+export * from './compareFolder';
 export * from './findPublished';
 export { idOf } from './idOf';
 export * from './isShared';

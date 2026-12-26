@@ -71,6 +71,7 @@ const starter = {
   run: vi.fn<(...args: unknown[]) => Promise<StepResult>>(),
 };
 
+const excludeProject = vi.fn(async (): Promise<string | undefined> => undefined);
 const chooseBase = vi.fn<(repository?: unknown) => Promise<string | undefined>>();
 
 async function start(scan: () => Promise<ScanResult> = async () => result) {
@@ -94,6 +95,7 @@ async function start(scan: () => Promise<ScanResult> = async () => result) {
     overrides,
     starter,
     chooseBase,
+    excludeProject,
     assetsDir,
   });
   return server;
@@ -945,6 +947,24 @@ describe('the base of the team', () => {
     const key = { 'x-harnessia-token': 'no' };
     expect((await put('{"repository":null}', key)).status).toBe(401);
     expect(chooseBase).not.toHaveBeenCalled();
+  });
+
+  it('can leave a repository out of its map', async () => {
+    await start(scan);
+    const set = (id: string, body: string, headers = {}) => {
+      const length = { 'content-length': body.length };
+      const all = { 'content-type': 'application/json', ...length, ...headers };
+      return get(`/api/base/projects/${id}`, all, 'PUT', body);
+    };
+
+    expect((await set('app', '{"isExcluded":true}')).status).toBe(200);
+    expect(excludeProject).toHaveBeenCalledWith('/app', true);
+    excludeProject.mockClear();
+    expect((await set('nope', '{"isExcluded":true}')).status).toBe(404);
+    expect((await set('app', '{"isExcluded":"yes"}')).status).toBe(400);
+    const key = { 'x-harnessia-token': 'no' };
+    expect((await set('app', '{"isExcluded":true}', key)).status).toBe(401);
+    expect(excludeProject).not.toHaveBeenCalled();
   });
 
   it('offers what its apm.yml says when it is the source', async () => {

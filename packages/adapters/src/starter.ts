@@ -8,6 +8,7 @@ import type {
 } from '@harnessia/core';
 import { exists } from './exists';
 import { listParts } from './listParts';
+import { toStartPart } from './Part';
 import { planStart } from './planStart';
 import { rehearse } from './rehearse';
 import { runApm } from './runApm';
@@ -31,7 +32,7 @@ export const starter = {
     isBase: boolean,
   ): Promise<StartPart[]> {
     const parts = await listParts(source, target, skills, isBase);
-    return parts.map(({ reference, server, ...part }) => part);
+    return parts.map(toStartPart);
   },
 
   /** Uses the network, and writes nothing in the repository. */

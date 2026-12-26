@@ -6,6 +6,7 @@ import { createSettings, type Repository, type ScanResult } from '@harnessia/cor
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { addBase } from './addBase';
 import { chooseBase } from './chooseBase';
+import { excludeProject } from './excludeProject';
 import { listBaseParts } from './listBaseParts';
 
 let base: string;
@@ -83,11 +84,11 @@ dependencies:
   );
   const commit = publish();
 
-  const parts = await listBaseParts(root);
+  const parts = await listBaseParts(repository());
 
   const reason = expect.any(String);
   const note = expect.any(String);
-  expect(parts.map(({ id, ...part }) => part)).toEqual([
+  expect(parts.map(({ id, place, isOwn, declared, ...part }) => part)).toEqual([
     { kind: 'skill', name: 'one', reference: `team/base/skills/one#${commit}` },
     { kind: 'skill', name: 'two', reference: 'Other/skills/tools/two#abc' },
     { kind: 'plugin', name: 'three', reference: 'other/plugins/three#def' },
@@ -112,7 +113,7 @@ dependencies:
   ]);
   expect(JSON.stringify(parts)).not.toContain('do-not-show');
 
-  const result = await addBase(scanned(repository()), root);
+  const result = await addBase(scanned(repository()), { base: root });
   expect(result.base).toMatchObject({ path: root, repository: 'base' });
   expect(result.base).not.toHaveProperty('unpublished');
   expect(JSON.stringify(result.base)).not.toContain('--url');
@@ -130,7 +131,7 @@ it('never shows the credentials of an address, even if it does not know its form
     }),
   );
 
-  const parts = await listBaseParts(root);
+  const parts = await listBaseParts(repository());
 
   expect(JSON.stringify(parts)).not.toContain('SECRET');
   expect(parts.map(({ name }) => name)).toContain('review@market');
@@ -141,7 +142,7 @@ it('looks in the other folder of APM, and says what is not pushed', async () => 
   publish();
   await write('.apm/skills/one/SKILL.md', 'two');
 
-  const { base: found } = await addBase(scanned(repository()), root);
+  const { base: found } = await addBase(scanned(repository()), { base: root });
 
   expect(found).toMatchObject({
     unpublished: 'It has changes that are not committed.',
@@ -152,11 +153,13 @@ it('looks in the other folder of APM, and says what is not pushed', async () => 
 });
 
 it('is still the base when the scan does not have it', async () => {
-  expect(await addBase(scanned(), undefined)).not.toHaveProperty('base');
-  expect((await addBase(scanned(), root)).base).toEqual({
+  expect(await addBase(scanned(), {})).not.toHaveProperty('base');
+  expect((await addBase(scanned(), { base: root })).base).toEqual({
     path: root,
     problem: expect.stringContaining('not in the last scan'),
     parts: [],
+    projects: [],
+    excluded: [],
   });
 });
 
@@ -174,6 +177,10 @@ it('is only saved if it can be used', async () => {
   await write('apm.yml', 'name: base');
   expect(await chooseBase(settings, repository())).toBeUndefined();
   expect(await saved()).toBe(root);
+  await excludeProject(settings, '/one', true);
+  await excludeProject(settings, '/two', true);
+  await excludeProject(settings, '/one', false);
+  expect((await settings.read()).saved).toEqual({ base: root, excluded: ['/two'] });
   await chooseBase(settings);
   expect(await saved()).toBeUndefined();
 
@@ -181,5 +188,6 @@ it('is only saved if it can be used', async () => {
   const damaged = '{"folders":["/code",7]}';
   await writeFile(settings.file, damaged);
   expect(await chooseBase(settings, repository())).toContain('not valid');
+  expect(await excludeProject(settings, root, true)).toContain('not valid');
   expect(await readFile(settings.file, 'utf8')).toBe(damaged);
 });

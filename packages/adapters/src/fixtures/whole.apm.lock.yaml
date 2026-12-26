@@ -1,0 +1,76 @@
+lockfile_version: "4"
+apm_version: 1.0.1
+manifest_targets:
+  - claude
+  - codex
+dependencies:
+  - repo_url: acme-harnessia-test/team
+    name: team
+    host: github.com
+    resolved_commit: BASE_COMMIT
+    resolved_ref: BASE_COMMIT
+    version: 1.0.0
+    package_type: skill_bundle
+    deployed_files:
+      - .agents/skills/one
+      - .agents/skills/one/SKILL.md
+      - .agents/skills/two
+      - .agents/skills/two/SKILL.md
+      - .claude/skills/one
+      - .claude/skills/one/SKILL.md
+      - .claude/skills/two
+      - .claude/skills/two/SKILL.md
+    deployed_file_hashes:
+      .agents/skills/one/SKILL.md: sha256:38d63bf3975f5158dedcad9a26da1a8f280728f032e19301bb12b6bb9cbdcea5
+      .agents/skills/two/SKILL.md: sha256:4b4bd75bbc65a381f2caac63b94e041a7db047ecb927efcb42b8e0b9be0058b0
+      .claude/skills/one/SKILL.md: sha256:38d63bf3975f5158dedcad9a26da1a8f280728f032e19301bb12b6bb9cbdcea5
+      .claude/skills/two/SKILL.md: sha256:4b4bd75bbc65a381f2caac63b94e041a7db047ecb927efcb42b8e0b9be0058b0
+    content_hash: sha256:f08f3fde0c9d7566cd9ba96d916852561f4e1a47c7e27b1d2ce89efcb54e5346
+  - repo_url: acme-harnessia-test/tools
+    name: lint
+    host: github.com
+    resolved_commit: cdeca843bd0d99ab978f97d254cf68d5d6a35ed4
+    resolved_ref: cdeca843bd0d99ab978f97d254cf68d5d6a35ed4
+    version: unknown
+    virtual_path: lint
+    is_virtual: true
+    depth: 2
+    resolved_by: acme-harnessia-test/team
+    package_type: claude_skill
+    deployed_files:
+      - .agents/skills/lint
+      - .agents/skills/lint/SKILL.md
+      - .claude/skills/lint
+      - .claude/skills/lint/SKILL.md
+    deployed_file_hashes:
+      .agents/skills/lint/SKILL.md: sha256:382fa1bf310bed8dfd94ec8c75bf3c068dc802925464573e2a5bd7598c3798a3
+      .claude/skills/lint/SKILL.md: sha256:382fa1bf310bed8dfd94ec8c75bf3c068dc802925464573e2a5bd7598c3798a3
+    content_hash: sha256:8e6ed62d27c0b0b1cc09bd090907cca96958db4ee713a3ce642f961407084396
+mcp_servers:
+  - docs
+  - files
+mcp_configs:
+  docs:
+    name: docs
+    transport: http
+    registry: false
+    url: https://example.com/mcp
+  files:
+    name: files
+    transport: stdio
+    env:
+      FILES: ${FILES}
+    args:
+      - files
+    registry: false
+    command: npx
+mcp_target_servers:
+  claude:
+    - docs
+    - files
+  codex:
+    - docs
+    - files
+mcp_config_provenance:
+  docs: team
+  files: team

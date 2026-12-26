@@ -6,6 +6,7 @@ import {
   adapters,
   addBase,
   chooseBase,
+  excludeProject,
   overrides,
   planToggle,
   planUpdate,
@@ -39,7 +40,7 @@ const settings = createSettings(join(configDir, 'harnessia', 'config.json'));
 const folders = createSearchFolders({ home, current: process.cwd(), settings });
 const scanAll = async () => {
   const result = await scan(adapters, await folders.list());
-  return addBase(result, (await settings.read()).saved.base);
+  return addBase(result, (await settings.read()).saved);
 };
 
 const mode = readMode();
@@ -50,6 +51,7 @@ if (mode === 'json') {
     scan: scanAll,
     folders,
     chooseBase: (repository) => chooseBase(settings, repository),
+    excludeProject: (path, isExcluded) => excludeProject(settings, path, isExcluded),
     overrides,
     starter,
     updates: { plan: planUpdate, toggle: planToggle, run: runUpdate },

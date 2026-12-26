@@ -29,9 +29,7 @@ export async function listParts(
     package: [],
     server: target.harness.servers.map(({ name }) => name),
   };
-  const parts = await (isBase
-    ? listBaseParts(source.path)
-    : listLoadedParts(source, byId));
+  const parts = await (isBase ? listBaseParts(source) : listLoadedParts(source, byId));
   return parts.map((part) => {
     const { id, kind, name } = part;
     const isThere = (names[kind] as string[]).includes(name);

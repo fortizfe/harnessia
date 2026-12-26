@@ -56,6 +56,8 @@ export async function startServer(options: {
   };
   /** Remembers the base of the team, or none. Gives the reason when it refuses it. */
   chooseBase: (repository?: Repository) => Promise<string | undefined>;
+  /** Remembers that a repository does not follow the base, or that it does again. */
+  excludeProject: (path: string, isExcluded: boolean) => Promise<string | undefined>;
   /** How to update the plugins that are in several versions, and turn one on or off. */
   updates: {
     plan: PlanUpdate;
@@ -297,6 +299,22 @@ export async function startServer(options: {
         const repository = repositories.find((one) => one.id === id);
         if (id !== null && !repository) return [404, { error: 'Not found' }];
         const problem = await options.chooseBase(repository);
+        return problem ? [422, { error: problem }] : [200, {}];
+      });
+    }
+
+    // Whether a repository is out of the map of the team. It only changes our own file.
+    const project = /^\/api\/base\/projects\/([^/]+)$/.exec(request.url ?? '');
+    if (project) {
+      if (!hasToken(request, token)) return json(401, { error: 'Missing session key' });
+      if (request.method !== 'PUT') return json(405, { error: 'Method not allowed' });
+      const isExcluded = (await readBody(request))?.isExcluded;
+      if (typeof isExcluded !== 'boolean') return json(400, { error: 'Invalid request' });
+      return reply(true, async () => {
+        const { repositories } = last ?? (await report());
+        const repository = repositories.find((one) => one.id === project[1]);
+        if (!repository) return [404, { error: 'Not found' }];
+        const problem = await options.excludeProject(repository.path, isExcluded);
         return problem ? [422, { error: problem }] : [200, {}];
       });
     }
