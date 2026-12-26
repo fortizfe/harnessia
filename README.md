@@ -4,8 +4,8 @@ See which AI harness is set up on your machine.
 
 **Work in progress.** Today Harnessia shows your Claude Code skills in a local web panel
 or as JSON, with the origin and version of each one: personal, from your projects, from
-plugins and synced from claude.ai. Skill details and repositories are coming next. It is
-not published on npm yet.
+plugins and synced from claude.ai. You can open a skill and read it. Repositories are
+coming next. It is not published on npm yet.
 
 ![The Harnessia panel listing six sample skills with their scope, origin and version](docs/panel.png)
 
@@ -32,6 +32,21 @@ warnings. Open **Location** on a skill to see where it is installed. Press **Ref
 come back to the tab, to scan again.
 
 Add `--json` to print the scan in the terminal instead.
+
+## Read a skill
+
+Select the name of a skill to see its `SKILL.md`, with its frontmatter, origin, version
+and every place it is installed. Each skill has its own address, and going back keeps
+your search, filters and position.
+
+![The detail of a sample skill, with its origin, paths, metadata and document](docs/detail.png)
+
+A skill is content you may not have written, so Harnessia only shows it:
+
+- HTML and comments appear as text. Nothing in the document runs.
+- Images are never loaded. You see their description instead.
+- Only `http` and `https` links work, and they open in another tab. Other links, such as
+  relative ones, appear as plain text.
 
 ## Which skills it finds
 
@@ -90,6 +105,7 @@ If the skill uses Git LFS, _modified_ can appear without real changes.
 {
   "skills": [
     {
+      "id": "3f2a9c1b7d8e4f60",
       "name": "release-notes",
       "summary": "Write release notes from the git history",
       "realPath": "/home/you/code/my-skills/release-notes",
@@ -120,7 +136,8 @@ If the skill uses Git LFS, _modified_ can appear without real changes.
 ```
 
 The summary is the skill's `description`, or the first paragraph of its `SKILL.md`
-when there is none. A skill linked more than once appears once, with every
+when there is none. `id` names the skill in the panel and only changes if its real path
+does. A skill linked more than once appears once, with every
 installation. `origin.kind` is `repository`, `declared` or `unknown`, and `version.source`
 is `metadata`, `plugin`, `commit` or `hash`. An installation from a project has `project`,
 and one from a plugin has `plugin`. There is no `version` when the files cannot be read.
