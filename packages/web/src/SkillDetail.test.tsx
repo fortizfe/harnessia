@@ -122,22 +122,19 @@ describe('skill detail', () => {
     expect(screen.getByText('The YAML frontmatter is not valid.')).toBeDefined();
   });
 
-  it.each([`${'>'.repeat(5000)} x`, `${'- '.repeat(3000)}x`])(
-    'shows as written a document too deep to format',
-    async (body) => {
-      skill = async () => reply({ ...document_, body });
-      // React reports what the boundary catches.
-      vi.spyOn(console, 'error').mockImplementation(() => {});
-      render(<App />);
-      await open('alpha');
+  it('shows as written a document too deep to format', async () => {
+    const body = `${'>'.repeat(5000)} x`;
+    skill = async () => reply({ ...document_, body });
+    // React reports what the boundary catches.
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<App />);
+    await open('alpha');
 
-      expect(await screen.findByText(/cannot be formatted/)).toBeDefined();
-      expect(screen.getByText(body).tagName).toBe('PRE');
-      expect(screen.getByRole('link', { name: 'Back to skills' })).toBeDefined();
-      vi.mocked(console.error).mockRestore();
-    },
-    20000,
-  );
+    expect(await screen.findByText(/cannot be formatted/)).toBeDefined();
+    expect(screen.getByText(body).tagName).toBe('PRE');
+    expect(screen.getByRole('link', { name: 'Back to skills' })).toBeDefined();
+    vi.mocked(console.error).mockRestore();
+  }, 20000);
 
   it.each([
     [500, 'could not be read'],

@@ -8,6 +8,9 @@ interface Props {
 /**
  * Shows the document as written if it cannot be formatted: untrusted Markdown nested
  * deep enough overflows the stack, and that would otherwise blank the whole panel.
+ *
+ * shortcut: lists nested thousands deep take seconds to fail (about 7 s for 3000).
+ * Refuse deep nesting before parsing if a real document ever gets near.
  */
 export class MarkdownBoundary extends Component<Props, { failed: boolean }> {
   state = { failed: false };
