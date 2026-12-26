@@ -15,6 +15,9 @@ const repository = (name: string, more: Partial<Repository> = {}): Repository =>
   skills: [],
   ...more,
 });
+const committed = (date: string, modified = false) => ({
+  state: { branch: 'main', commit: { ...commit, date }, modified },
+});
 
 const spare = {
   id: 'spare',
@@ -34,11 +37,11 @@ const result = (status: string, reason?: string) =>
   Response.json({ status, reason, checkedAt: '2026-01-01T10:02:00.000Z' });
 
 beforeEach(() => {
-  window.location.hash = 'key/repositories';
+  window.location.hash = 'key';
   asked = [];
   answer = async () => result('up-to-date');
   report = {
-    scannedAt: '2026-01-01T10:00:00.000Z',
+    scannedAt: '2026-12-26T12:00:00.000Z',
     folders: [],
     warnings: [],
     skills: [],
@@ -63,56 +66,219 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const card = async (name: string) =>
-  within(
-    (await screen.findByRole('heading', { level: 3, name })).closest('li') as HTMLElement,
-  );
+const list = async () =>
+  within(await screen.findByRole('list', { name: 'Repositories' }));
+const row = async (name: string) =>
+  (await list()).findByRole('link', { name: new RegExp(`^${name}`) });
+const names = async () =>
+  (await list()).getAllByRole('link').map((a) => a.querySelector('strong')?.textContent);
+/** The open repository. */
+const detail = async (name: string) =>
+  within(await screen.findByRole('article', { name }));
+const open = async (name: string) => {
+  await userEvent.click(await row(name));
+  return detail(name);
+};
 const announced = () => screen.getByRole('status', { name: 'Checks' }).textContent;
 const button = (name: string) => screen.findByRole('button', { name });
+const headline = async () =>
+  (await screen.findByRole('heading', { level: 2 })).textContent;
 
-describe('repositories view', () => {
-  it('shows each repository, and asks no remote by itself', async () => {
+describe('list of repositories', () => {
+  it('says how many need attention, and asks no remote by itself', async () => {
+    report.repositories = [
+      repository('alpha', committed('2026-12-25T12:00:00Z', true)),
+      repository('beta'),
+    ];
     render(<App />);
-    const alpha = await card('alpha');
 
+    expect(await headline()).toBe('1 of 2 repositories needs your attention');
+    expect((await row('alpha')).textContent).toContain('Uncommitted changes');
+    expect(asked).toEqual([]);
+  });
+
+  it('says that nothing is pending', async () => {
+    render(<App />);
+    expect(await headline()).toBe('2 repositories, nothing pending');
+  });
+
+  it('puts the latest commit first and those without commits last', async () => {
+    report.repositories = [
+      repository('none', { state: { modified: false } }),
+      repository('old', committed('2024-01-01T12:00:00Z')),
+      repository('new', committed('2026-12-20T12:00:00+09:00')),
+    ];
+    render(<App />);
+
+    expect(await names()).toEqual(['new', 'old', 'none']);
+    expect((await row('none')).textContent).toContain('No commits yet');
+    // With none chosen, the first one is open.
+    expect(await detail('new')).toBeDefined();
+    expect((await row('new')).getAttribute('aria-current')).toBe('true');
+  });
+
+  it('keeps only those that need attention, and says how many', async () => {
+    report.repositories = [
+      repository('alpha'),
+      repository('beta', committed('2026-12-25T12:00:00Z', true)),
+    ];
+    render(<App />);
+    const filter = await button('Needs attention (1)');
+    await userEvent.click(filter);
+
+    expect(await names()).toEqual(['beta']);
+    expect(filter.getAttribute('aria-pressed')).toBe('true');
+    const shown = screen.getByRole('status', { name: 'Shown' });
+    expect(shown.textContent).toBe('1 repository shown');
+
+    report = { ...report, repositories: [repository('alpha')] };
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() =>
+      expect(shown.textContent).toBe('No repositories match this filter'),
+    );
+  });
+
+  it('explains an empty list', async () => {
+    report.repositories = [];
+    render(<App />);
+
+    expect(await headline()).toBe('No repositories found');
+    expect(screen.getByText(/Add your project folders/)).toBeDefined();
+    expect(screen.queryByRole('button', { name: /attention|Check/ })).toBeNull();
+  });
+
+  it('lists only names and paths, and says why, without git', async () => {
+    report.warnings = [
+      { kind: 'git-missing', paths: ['/code/alpha'], message: 'Git is not installed.' },
+    ];
+    report.repositories = [repository('alpha', { state: undefined, url: undefined })];
+    render(<App />);
+
+    const alpha = await detail('alpha');
+    expect(alpha.getByText('/code/alpha')).toBeDefined();
+    expect(screen.queryByText(/could not read/)).toBeNull();
+    expect(await headline()).toBe('1 repository');
+    expect(screen.getByRole('note').textContent).toContain('Git is not installed.');
+    expect(screen.queryByRole('button', { name: /Check|attention/ })).toBeNull();
+  });
+});
+
+describe('open repository', () => {
+  it('shows everything about it, with its own address', async () => {
+    render(<App />);
+    const beta = await open('beta');
+
+    expect(window.location.hash).toBe('#key/repo/beta');
     for (const text of [
       'main',
       'aaaaaaa · 25 Dec 2026 · Fix it',
       'No uncommitted changes',
-      '/code/alpha',
-      'https://github.com/you/alpha.git',
-      'Skills (1)',
+      '/code/beta',
+      'https://github.com/you/beta.git',
+      'No skills in this repository',
     ]) {
-      expect(alpha.getByText(text, { exact: false })).toBeDefined();
+      expect(beta.getByText(text)).toBeDefined();
     }
-    expect(screen.getByText('2 repositories')).toBeDefined();
-    expect(asked).toEqual([]);
+    expect((await row('beta')).getAttribute('aria-current')).toBe('true');
+    expect((await row('alpha')).getAttribute('aria-current')).toBeNull();
   });
 
   it('says what a repository is missing', async () => {
     report.repositories = [
       repository('empty', { url: undefined, state: { branch: 'main', modified: true } }),
-      repository('loose', { state: { commit, modified: false } }),
+      repository('loose', { state: { commit } }),
       repository('broken', { state: undefined }),
     ];
     render(<App />);
 
-    const empty = await card('empty');
+    const empty = await open('empty');
     for (const text of ['No commits yet', 'No remote', 'Uncommitted changes']) {
       expect(empty.getByText(text)).toBeDefined();
     }
-    expect((await card('loose')).getByText('No branch (detached)')).toBeDefined();
-    const broken = await card('broken');
+    const loose = await open('loose');
+    expect(loose.getByText('No branch (detached)')).toBeDefined();
+    expect(loose.getByText('Could not be checked')).toBeDefined();
+    const broken = await open('broken');
     expect(broken.getByText('Git could not read this repository.')).toBeDefined();
     expect(broken.queryByRole('button')).toBeNull();
   });
 
+  it('says so when it is no longer there', async () => {
+    window.location.hash = 'key/repo/gone';
+    render(<App />);
+
+    expect(await detail('This repository is no longer there.')).toBeDefined();
+  });
+
+  it('stays open, and the filter too, after a refresh', async () => {
+    report.repositories = ['alpha', 'beta'].map((name) =>
+      repository(name, committed('2026-12-25T12:00:00Z', true)),
+    );
+    render(<App />);
+    await open('beta');
+    await userEvent.click(await button('Needs attention (2)'));
+    report = {
+      ...report,
+      repositories: [
+        repository('alpha'),
+        repository('beta', { ...committed('2026-12-25T12:00:00Z', true), url: 'new' }),
+      ],
+    };
+    await userEvent.click(await button('Refresh'));
+
+    expect(await (await detail('beta')).findByText('new')).toBeDefined();
+    expect(await names()).toEqual(['beta']);
+  });
+
+  it('opens a skill that is not installed and comes back to it', async () => {
+    render(<App />);
+    const alpha = await open('alpha');
+    expect(alpha.getByText(/not installed · skills\/spare/)).toBeDefined();
+    await userEvent.click(alpha.getByRole('link', { name: 'spare' }));
+    expect(await screen.findByRole('heading', { name: 'spare' })).toBeDefined();
+
+    await userEvent.click(screen.getByRole('link', { name: 'Back to repositories' }));
+
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('spare'));
+    expect(await detail('alpha')).toBeDefined();
+  });
+
+  it('leaves the focus alone when a skill is left for another view', async () => {
+    render(<App />);
+    await userEvent.click((await detail('alpha')).getByRole('link', { name: 'spare' }));
+    await screen.findByRole('heading', { name: 'spare' });
+    const skills = screen.getByRole('link', { name: 'Skills' });
+
+    await userEvent.click(skills);
+
+    await screen.findByRole('searchbox');
+    expect(document.activeElement).toBe(skills);
+  });
+
+  it('takes the focus on a narrow screen, and gives it back to its row', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('max-width'),
+    }));
+    render(<App />);
+    const beta = await open('beta');
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('beta'));
+    expect(document.activeElement?.tagName).toBe('H3');
+
+    await userEvent.click(beta.getByRole('link', { name: 'Repositories' }));
+
+    const link = await row('beta');
+    await waitFor(() => expect(document.activeElement).toBe(link));
+  });
+});
+
+describe('checks', () => {
   it('checks one repository and announces the result', async () => {
     render(<App />);
     await userEvent.click(await button('Check alpha'));
 
-    const alpha = await card('alpha');
+    const alpha = await detail('alpha');
     expect(await alpha.findByText(/Up to date · checked at/)).toBeDefined();
+    expect((await row('alpha')).textContent).toContain('Up to date');
     expect(announced()).toBe('alpha: Up to date');
     expect(asked).toEqual(['alpha']);
   });
@@ -128,8 +294,8 @@ describe('repositories view', () => {
     await userEvent.click(all);
 
     expect(asked).toEqual(['a', 'b', 'c', 'd']);
-    expect((await card('e')).getByText('Waiting…')).toBeDefined();
-    expect((await card('a')).getByText('Checking…')).toBeDefined();
+    expect((await row('e')).textContent).toContain('Waiting…');
+    expect((await row('a')).textContent).toContain('Checking…');
     expect(all.getAttribute('aria-disabled')).toBe('true');
 
     pending.get('a')?.(new Response('', { status: 500 }));
@@ -141,8 +307,9 @@ describe('repositories view', () => {
       pending.get(id)?.(result('updates'));
     }
     await waitFor(() => expect(announced()).toBe('6 of 6 checked'));
-    expect((await card('a')).getByText(/The check failed/)).toBeDefined();
-    expect((await card('f')).getByText(/Updates available/)).toBeDefined();
+    expect((await row('a')).textContent).toContain('The check failed');
+    expect((await row('f')).textContent).toContain('Updates available');
+    expect(await headline()).toBe('6 of 6 repositories need your attention');
     expect(all.getAttribute('aria-disabled')).toBe('false');
   });
 
@@ -154,71 +321,24 @@ describe('repositories view', () => {
     render(<App />);
     await userEvent.click(await button('Check alpha'));
 
-    const alpha = await card('alpha');
+    const alpha = await detail('alpha');
     expect((await alpha.findByText(new RegExp(label))).textContent).toContain(reason);
   });
 
   it('forgets a result when the branch or commit has changed', async () => {
     render(<App />);
     await userEvent.click(await button('Check alpha'));
-    await (await card('alpha')).findByText(/Up to date/);
+    const alpha = await detail('alpha');
+    await alpha.findByText(/Up to date/);
 
     report = {
       ...report,
       repositories: [repository('alpha', { state: { branch: 'main', modified: false } })],
     };
-    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await userEvent.click(await button('Refresh'));
 
-    // Only the card: the announcement of what happened stays.
-    const alpha = await card('alpha');
+    // Only the detail: the announcement of what happened stays.
     await waitFor(() => expect(alpha.queryByText(/Up to date/)).toBeNull());
-  });
-
-  it('opens a skill that is not installed and comes back to it', async () => {
-    render(<App />);
-    const alpha = await card('alpha');
-    expect(alpha.getByText(/not installed · skills\/spare/)).toBeDefined();
-    await userEvent.click(alpha.getByText('Skills (1)', { exact: false }));
-    await userEvent.click(alpha.getByRole('link', { name: 'spare' }));
-    expect(await screen.findByRole('heading', { name: 'spare' })).toBeDefined();
-
-    await userEvent.click(screen.getByRole('link', { name: 'Back to repositories' }));
-
-    await waitFor(() => expect(document.activeElement?.textContent).toBe('spare'));
-  });
-
-  it('leaves the focus alone when a skill is left for another view', async () => {
-    render(<App />);
-    const alpha = await card('alpha');
-    await userEvent.click(alpha.getByText('Skills (1)', { exact: false }));
-    await userEvent.click(alpha.getByRole('link', { name: 'spare' }));
-    await screen.findByRole('heading', { name: 'spare' });
-    const skills = screen.getByRole('link', { name: 'Skills' });
-
-    await userEvent.click(skills);
-
-    await screen.findByRole('searchbox');
-    expect(document.activeElement).toBe(skills);
-  });
-
-  it('says when the changes of a repository could not be checked', async () => {
-    report.repositories = [repository('alpha', { state: { branch: 'main', commit } })];
-    render(<App />);
-
-    expect((await card('alpha')).getByText('Could not be checked')).toBeDefined();
-  });
-
-  it('lists only names and paths, and says why, without git', async () => {
-    report.warnings = [
-      { kind: 'git-missing', paths: ['/code/alpha'], message: 'Git is not installed.' },
-    ];
-    report.repositories = [repository('alpha', { state: undefined, url: undefined })];
-    render(<App />);
-
-    const alpha = await card('alpha');
-    expect(alpha.getByText('/code/alpha')).toBeDefined();
-    expect(alpha.queryByText(/could not read/)).toBeNull();
-    expect(screen.getByRole('note').textContent).toContain('Git is not installed.');
-    expect(screen.queryByRole('button', { name: /Check/ })).toBeNull();
+    expect(announced()).toBe('alpha: Up to date');
   });
 });

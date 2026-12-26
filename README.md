@@ -2,12 +2,12 @@
 
 See which AI harness is set up on your machine.
 
-**Work in progress.** Today Harnessia shows your Claude Code skills in a local web panel
-or as JSON, with the origin and version of each one: personal, from your projects, from
-plugins and synced from claude.ai. You can open a skill and read it, see your
-repositories and check whether they have updates. It is not published on npm yet.
+**Work in progress.** Today Harnessia shows your repositories and your Claude Code skills
+in a local web panel or as JSON. It tells you which repositories need your attention and
+whether they have updates, and the origin and version of each skill: personal, from your
+projects, from plugins and synced from claude.ai. It is not published on npm yet.
 
-![The Harnessia panel listing six sample skills with their scope, origin and version](docs/panel.png)
+![The Harnessia panel: three of seven sample repositories need attention, and one is open next to the list](docs/repositories.png)
 
 ## Try it
 
@@ -27,34 +27,21 @@ browser. If the browser does not open, copy the whole address into it: the part 
 `#` is the access key for this session. Press Ctrl+C in the
 terminal to stop.
 
-In the panel you can search by name or summary, filter by scope and origin, and see the
-warnings. Open **Location** on a skill to see where it is installed. Press **Refresh**, or
-come back to the tab, to scan again.
+The panel opens on your repositories. In both views, **Search folders** says where
+Harnessia looks for projects and **Warnings** what it could not read. Press **Refresh**,
+or come back to the tab, to scan again.
 
 Add `--json` to print the scan in the terminal instead.
 
-## Read a skill
-
-Select the name of a skill to see its `SKILL.md`, with its frontmatter, origin, version
-and every place it is installed. Each skill has its own address, and going back keeps
-your search, filters and position.
-
-![The detail of a sample skill, with its origin, paths, metadata and document](docs/detail.png)
-
-A skill is content you may not have written, so Harnessia only shows it:
-
-- HTML and comments appear as text. Nothing in the document runs.
-- Images are never loaded. You see their description instead.
-- Only `http` and `https` links work, and they open in another tab. Other links, such as
-  relative ones, appear as plain text.
-
 ## Repositories and updates
 
-Open **Repositories** to see every Git repository in your search folders, and those that
-hold one of your skills: branch, last commit, remote, uncommitted changes and the skills
-it has, also the ones you have not installed.
+You see every Git repository in your search folders, and those that hold one of your
+skills, with the latest commit first. Select one to see its branch, last commit, remote,
+uncommitted changes and the skills it has, also the ones you have not installed.
 
-![The repositories view, with one repository up to date and another with updates](docs/repositories.png)
+A repository **needs attention** when it has uncommitted changes or when its last check
+found updates, could not reach the remote or failed. **Needs attention** leaves only those
+in the list.
 
 **Check** asks the remote for the last commit of your branch (`git ls-remote`), and
 **Check all** does it for every repository, four at a time. Nothing is downloaded and your
@@ -77,6 +64,28 @@ settings you apply by folder with `includeIf`: if `git pull` works in a reposito
 **Check** does not, this may be why. `GIT_SSH`, `GIT_SSH_COMMAND` and `GIT_SSL_CAINFO` are
 honoured. If you use
 an `ssh` program other than OpenSSH, it may not work.
+
+## Skills
+
+Open **Skills** to search by name or summary and filter by scope and origin. Open
+**Location** on a skill to see where it is installed.
+
+![The skills view, listing sample skills with their scope, origin and version](docs/panel.png)
+
+### Read a skill
+
+Select the name of a skill to see its `SKILL.md`, with its frontmatter, origin, version
+and every place it is installed. Each skill has its own address, and going back keeps
+your search, filters and position.
+
+![The detail of a sample skill, with its origin, paths, metadata and document](docs/detail.png)
+
+A skill is content you may not have written, so Harnessia only shows it:
+
+- HTML and comments appear as text. Nothing in the document runs.
+- Images are never loaded. You see their description instead.
+- Only `http` and `https` links work, and they open in another tab. Other links, such as
+  relative ones, appear as plain text.
 
 ## Which skills it finds
 

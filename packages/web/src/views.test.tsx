@@ -43,18 +43,35 @@ const link = (name: string) => screen.findByRole('link', { name });
 const current = () => document.querySelector('[aria-current="page"]')?.textContent;
 
 describe('views', () => {
-  it('moves between skills and repositories, each with its address', async () => {
+  it('opens on the repositories, and each view has its address', async () => {
     render(<App />);
-    expect(current()).toBe('Skills');
-
-    await userEvent.click(await link('Repositories'));
-
-    await waitFor(() => expect(current()).toBe('Repositories'));
-    expect(window.location.hash).toBe('#key/repositories');
+    expect(current()).toBe('Repositories');
     expect(screen.queryByRole('searchbox')).toBeNull();
 
     await userEvent.click(await link('Skills'));
+
     expect(await screen.findByRole('searchbox')).toBeDefined();
+    expect(current()).toBe('Skills');
+    expect(window.location.hash).toBe('#key/skills');
+
+    await userEvent.click(await link('Repositories'));
+    await waitFor(() => expect(current()).toBe('Repositories'));
+    expect(window.location.hash).toBe('#key');
+  });
+
+  it('shows the folders and the warnings in both views, not over a skill', async () => {
+    report.warnings = [{ kind: 'unreadable', paths: ['/x'], message: 'No' }];
+    render(<App />);
+    expect(await screen.findByText('Warnings (1)')).toBeDefined();
+    expect(screen.getByText('Search folders (0)')).toBeDefined();
+    await userEvent.click(await link('Skills'));
+    await screen.findByRole('searchbox');
+    expect(screen.getAllByText('Warnings (1)')).toHaveLength(1);
+
+    window.location.hash = 'key/id-spare';
+
+    await screen.findByRole('heading', { name: 'spare' });
+    expect(screen.getByText('Warnings (1)').closest('[hidden]')).not.toBeNull();
   });
 
   it('opens a skill that is not installed', async () => {
@@ -66,13 +83,13 @@ describe('views', () => {
   });
 
   it('goes back from a skill to the view it was opened from', async () => {
-    window.location.hash = 'key/repositories';
+    window.location.hash = 'key/repo/one';
     render(<App />);
     await screen.findByRole('heading', { name: /repositories/i });
 
     window.location.hash = 'key/id-spare';
 
     const back = await link('Back to repositories');
-    expect(back.getAttribute('href')).toBe('#key/repositories');
+    expect(back.getAttribute('href')).toBe('#key/repo/one');
   });
 });

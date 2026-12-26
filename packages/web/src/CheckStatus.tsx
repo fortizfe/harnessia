@@ -1,12 +1,9 @@
 import { describeCheck } from './describeCheck';
+import { describeProgress } from './describeProgress';
 import type { Check } from './useChecks';
 
 export function CheckStatus({ check }: { check: Check }) {
-  if ('pending' in check) {
-    return (
-      <p className="check">{check.pending === 'waiting' ? 'Waiting…' : 'Checking…'}</p>
-    );
-  }
+  if ('pending' in check) return <p className="check">{describeProgress(check)}</p>;
   const { result, error } = check;
   if (!result) return <p className="check attention">{error}</p>;
 
