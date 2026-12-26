@@ -910,7 +910,7 @@ section.panel {
   margin-top: 1rem;
 }
 
-.costs .axis span:nth-child(2) {
+.costs .axis :nth-child(2) {
   margin-right: auto;
 }
 
