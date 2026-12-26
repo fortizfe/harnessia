@@ -500,7 +500,7 @@ test('shows instructions, servers and hooks, but not their secrets', async ({ pa
   }
   await expect(list('Instructions')).toContainText('AGENTS.md');
   await expect(list('MCP servers')).toContainText('stdio · .mcp.json');
-  await expect(list('Hooks')).toContainText('1 hook · .claude/settings.json');
+  await expect(list('Hooks')).toContainText(/1 hook · \.claude[\\/]settings\.json/);
   const sent = (await Promise.all(bodies)).join();
   expect(sent).toContain('database-');
   expect(sent).not.toMatch(/mcp-secret|hook-secret/);
@@ -787,9 +787,14 @@ async function expectToFit(page: Page) {
   // The dots are smaller, and the list next to them has the same links.
   const targets =
     'button:visible, summary:visible, nav a:visible, .explorer a:not(.place):visible';
-  for (const target of await page.locator(targets).all()) {
-    const box = await target.boundingBox();
-    expect(box?.height).toBeGreaterThanOrEqual(44);
-    expect(box?.width).toBeGreaterThanOrEqual(44);
-  }
+  // All at once: the page may still be changing to its new width.
+  const small = () =>
+    page.locator(targets).evaluateAll((all) =>
+      all.flatMap((one) => {
+        const { width, height } = one.getBoundingClientRect();
+        // Those that have just been hidden have no size.
+        return width > 0 && Math.min(width, height) < 44 ? [one.outerHTML] : [];
+      }),
+    );
+  await expect.poll(small).toEqual([]);
 }
