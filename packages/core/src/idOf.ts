@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
 
-/** Names a skill or a repository in the API, so that no request carries a path. */
-export const idOf = (path: string) =>
-  createHash('sha256').update(path).digest('hex').slice(0, 16);
+/** Names something in the API, so that no request carries a path nor a command. */
+export const idOf = (text: string) =>
+  createHash('sha256').update(text).digest('hex').slice(0, 16);

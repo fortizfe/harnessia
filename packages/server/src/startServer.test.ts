@@ -523,6 +523,25 @@ describe('update of a plugin', () => {
     expect((await update(id)).status).toBe(200);
   });
 
+  it('goes on when the browser leaves halfway', async () => {
+    const id = await idOfUpdate();
+    updates.run.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return { ok: true, message: 'Done' };
+    });
+    const { origin, hash } = new URL(server.url);
+    const leave = new AbortController();
+    await fetch(`${origin}/api/plugins/${id}/update`, {
+      method: 'POST',
+      headers: { 'x-harnessia-token': hash.slice(1) },
+      signal: leave.signal,
+    });
+    leave.abort();
+
+    await vi.waitFor(() => expect(updates.run).toHaveBeenCalledTimes(2));
+    await vi.waitFor(async () => expect((await update(id)).status).toBe(200));
+  });
+
   it('needs the session key and POST, from the panel itself', async () => {
     const path = `/api/plugins/${await idOfUpdate()}/update`;
 

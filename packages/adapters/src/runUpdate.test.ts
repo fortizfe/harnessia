@@ -80,6 +80,8 @@ describe.skipIf(process.platform === 'win32')('with Claude Code', () => {
       'Already in the last version, 2',
     ],
     [{ outcome: 'ok', message: 'Long story' }, 'Done'],
+    [{ outcome: 'ok', updateOutcome: 'updated', newVersion: '2' }, 'Done'],
+    [{ outcome: 'ok', updateOutcome: 'up_to_date' }, 'Done'],
   ])('tells what %j means', async (value, message) => {
     await answer(value);
     expect(await run()).toEqual({ ok: true, message });

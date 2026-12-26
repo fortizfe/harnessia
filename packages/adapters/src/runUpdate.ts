@@ -63,10 +63,11 @@ function describe(answer: Fields): StepResult | undefined {
     const message = asText(answer.message);
     return message ? { ok: false, message } : undefined;
   }
+  const before = asText(answer.oldVersion);
   const last = asText(answer.newVersion);
-  if (answer.updateOutcome === 'updated')
-    return { ok: true, message: `Updated from ${asText(answer.oldVersion)} to ${last}` };
-  if (answer.updateOutcome === 'up_to_date')
+  if (answer.updateOutcome === 'updated' && before && last)
+    return { ok: true, message: `Updated from ${before} to ${last}` };
+  if (answer.updateOutcome === 'up_to_date' && last)
     return { ok: true, message: `Already in the last version, ${last}` };
   return { ok: true, message: 'Done' };
 }
