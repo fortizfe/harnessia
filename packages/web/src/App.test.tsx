@@ -240,7 +240,9 @@ describe('App', () => {
           { ...alpha, origin },
           { ...beta, origin: { kind: 'unknown' } },
         ],
-        repositories: [{ id: 'r1', name: 'you/skills', path: '/skills', skills: [] }],
+        repositories: [
+          { id: 'r1', name: 'you/skills', path: '/skills', skills: [], loaded: [] },
+        ],
       }),
     );
     render(<App />);

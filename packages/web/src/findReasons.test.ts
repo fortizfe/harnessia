@@ -11,6 +11,7 @@ const repository = (modified?: boolean): Repository => ({
     ...(modified && { changes: { total: 1, files: [{ path: 'a', status: 'new' }] } }),
   },
   skills: [],
+  loaded: [],
 });
 const checked = (status: RemoteCheck['status']) => ({
   result: { status, checkedAt: '' },

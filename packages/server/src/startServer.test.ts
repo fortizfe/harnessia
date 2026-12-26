@@ -362,6 +362,7 @@ describe('repositories', () => {
     name: 'r',
     path,
     skills: ['spare'],
+    loaded: [],
   });
   const spare = (realPath: string) => ({
     id: 'spare',

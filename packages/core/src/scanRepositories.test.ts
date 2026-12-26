@@ -60,6 +60,7 @@ describe('repositories of a scan', () => {
         activity: expect.any(Array),
       },
       skills: [],
+      loaded: [],
     });
 
     await writeFile(join(repo, 'new'), 'x');
@@ -183,7 +184,7 @@ describe('repositories of a scan', () => {
     const result = await run(repo);
 
     expect(result.repositories).toEqual([
-      { id: expect.any(String), name: 'repo', path: repo, skills: [] },
+      { id: expect.any(String), name: 'repo', path: repo, skills: [], loaded: [] },
     ]);
     expect(result.warnings).toMatchObject([{ kind: 'git-missing' }]);
   });

@@ -6,6 +6,7 @@ import { sessionKey } from './api';
 import { CheckStatus } from './CheckStatus';
 import { describeSkills } from './describeSkills';
 import { findReasons } from './findReasons';
+import { LoadedSkills } from './LoadedSkills';
 import { RepositoryFacts } from './RepositoryFacts';
 import { Timeline } from './Timeline';
 import type { Check } from './useChecks';
@@ -15,6 +16,8 @@ interface Props {
   repository?: Repository;
   /** Its skills, installed or not. */
   skills: Skill[];
+  /** By id. */
+  allSkills: Map<string, Skill>;
   gitMissing: boolean;
   check?: Check;
   onCheck: (repository: Repository) => void;
@@ -23,7 +26,8 @@ interface Props {
 }
 
 export function RepositoryDetail(props: Props) {
-  const { repository, skills, gitMissing, check, onCheck, title, scannedAt } = props;
+  const { repository, skills, allSkills, gitMissing, check, onCheck, title, scannedAt } =
+    props;
   const article = useRef<HTMLElement>(null);
   const id = repository?.id;
   const reasons = repository ? findReasons(repository, check) : [];
@@ -87,10 +91,11 @@ export function RepositoryDetail(props: Props) {
               )}
             </>
           )}
+          <LoadedSkills loaded={repository.loaded} skills={allSkills} />
           <h4>
             {skills.length === 0
               ? 'No skills in this repository'
-              : describeSkills(skills.length)}
+              : `${describeSkills(skills.length)} in this repository`}
           </h4>
           {dated.length > 0 && <Timeline items={dated} now={scannedAt} />}
           {skills.length > 0 && (

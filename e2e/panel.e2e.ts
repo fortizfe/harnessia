@@ -425,6 +425,14 @@ test('the detail only scrolls tables and code sideways at 360px', async ({ page 
 const row = (page: Page, name: string) =>
   page.getByRole('list', { name: 'Repositories' }).getByRole('link', { name });
 
+/** Opens the skills that Claude Code loads in the repository on screen. */
+async function openLoaded(page: Page) {
+  const loaded = page.getByRole('region', { name: 'What Claude Code loads here' });
+  await expect(loaded).toContainText('3 skills.');
+  await loaded.getByText('Personal (3)').click();
+  await expect(loaded.getByRole('link', { name: 'release-notes' })).toBeVisible();
+}
+
 test('opens on the repositories and checks one only when asked', async ({ page }) => {
   await page.goto(url);
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(
@@ -562,6 +570,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(page.getByText(/checked at/)).toBeVisible();
     await row(page, 'you/skills').click();
     await page.getByRole('button', { name: 'Past month' }).click();
+    await openLoaded(page);
     // Colours in the middle of a transition are not the ones to judge.
     await page.waitForFunction(() => document.getAnimations().length === 0);
 
@@ -585,7 +594,9 @@ test('at 360px a repository covers the list and gives the focus back', async ({
   await link.click();
   await expect(page.getByRole('heading', { name: 'you/skills' })).toBeFocused();
   await expect(link).toBeHidden();
+  await openLoaded(page);
   await expectToFit(page);
+  await page.getByRole('heading', { name: 'you/skills' }).focus();
   // Nothing of what is covered can be reached.
   await page.keyboard.press('Shift+Tab');
   await expect(article.getByRole('link', { name: 'Repositories' })).toBeFocused();

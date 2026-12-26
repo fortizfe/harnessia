@@ -1,5 +1,6 @@
 import { mkdir, readFile, realpath, rename, stat, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
+import { isInside } from './isInside';
 import type { SearchFolder, Warning } from './model';
 
 // biome-ignore format: one line reads better
@@ -132,9 +133,4 @@ export function createSearchFolders(options: {
       });
     },
   };
-}
-
-function isInside(path: string, folder: string): boolean {
-  const way = relative(folder, resolve(path));
-  return way !== '..' && !way.startsWith(`..${sep}`) && !isAbsolute(way);
 }

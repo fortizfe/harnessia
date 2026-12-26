@@ -4,12 +4,16 @@ import type { AgentAdapter, SkillRoot } from '@harnessia/core';
 import { findProjects } from './findProjects';
 import { listFolders } from './listFolders';
 import { readInstalledPlugins } from './readInstalledPlugins';
+import { readStates } from './readStates';
 import { readSyncedPlugins } from './readSyncedPlugins';
+
+const configFolder = () =>
+  resolve(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'));
 
 export const claudeCode: AgentAdapter = {
   id: 'claude-code',
   async locate(folders) {
-    const config = resolve(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'));
+    const config = configFolder();
     const synced = join(config, 'skills', 'synced');
     const [projects, installed, syncedPlugins, accounts] = await Promise.all([
       findProjects(folders, config),
@@ -35,4 +39,5 @@ export const claudeCode: AgentAdapter = {
       warnings: [...projects.warnings, ...installed.warnings],
     };
   },
+  readStates: (repository) => readStates(configFolder(), repository),
 };

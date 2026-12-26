@@ -180,6 +180,7 @@ export function RepositoryList({ report, open }: Props) {
             <RepositoryDetail
               repository={current}
               skills={current?.skills.flatMap((id) => skills.get(id) ?? []) ?? []}
+              allSkills={skills}
               gitMissing={Boolean(gitProblem)}
               check={current && checkOf(current)}
               onCheck={check}

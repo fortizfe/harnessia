@@ -44,6 +44,13 @@ found updates, could not reach the remote or failed. **Needs attention** leaves 
 in the list. Select one to see each reason, what you can do about it and the files that
 changed: the first 100, with a new folder as a single change.
 
+**What Claude Code loads here** lists the skills that Claude Code has when it works in that
+repository: yours, those of the project, of your plugins and synced ones. It says which are
+off, and which file decides it: `.claude/settings.local.json`, `.claude/settings.json` or
+your own `settings.json`, in that order. A skill in a subfolder says which one. Settings that
+an organization manages are not taken into account. The other list has the skills that the
+repository contains, even if Claude Code does not load them.
+
 **Last commit** places each repository by how long ago it was committed to. Select one of
 its four periods to see only the repositories in it, or a dot to open its repository. The
 same chart shows when the skills of a repository changed.
@@ -216,7 +223,15 @@ If the skill uses Git LFS, _modified_ can appear without real changes.
         },
         "modified": false
       },
-      "skills": ["3f2a9c1b7d8e4f60"]
+      "skills": ["3f2a9c1b7d8e4f60"],
+      "loaded": [
+        {
+          "skill": "3f2a9c1b7d8e4f60",
+          "agent": "claude-code",
+          "scope": "personal",
+          "state": "on"
+        }
+      ]
     }
   ],
   "availableSkills": []
@@ -239,6 +254,11 @@ list of 52 numbers: the commits of the current branch in each of the last 52 wee
 first. It is missing when there are no commits, in a shallow clone, or when Git could not
 count them. `--json` never uses the network.
 
+`loaded` has the skills that an agent loads in a repository, once for each installation, with
+the `plugin` or `folder` they belong to. `state` is `on`, `name-only` (without its
+description), `user-invocable-only` (only when you call it) or `off`, and `decidedBy` is the
+settings file that says so. There is no `state` when that file cannot be read.
+
 Problems never stop the scan. They are listed under `warnings`:
 
 | Kind                 | What it means                                                                                                                |
@@ -247,7 +267,7 @@ Problems never stop the scan. They are listed under `warnings`:
 | `circular-link`      | A link ends up pointing to itself.                                                                                           |
 | `missing-skill-file` | A folder in your skills has no `SKILL.md`.                                                                                   |
 | `invalid-yaml`       | The frontmatter of a `SKILL.md` cannot be read. The skill is listed under its folder name.                                   |
-| `unreadable`         | Harnessia is not allowed to read it, or `SKILL.md` links to a file with another name.                                        |
+| `unreadable`         | It is not valid or Harnessia is not allowed to read it, or `SKILL.md` links to a file with another name.                     |
 | `search-folder`      | A folder of your list no longer exists or is outside your home folder.                                                       |
 | `invalid-config`     | The configuration of Harnessia is damaged. It uses the usual folders and leaves the file as it is until you change the list. |
 | `duplicate-name`     | Two different skills share a name.                                                                                           |
